@@ -1,207 +1,190 @@
 
-/* =================================
-   EDUPORTAL TEACHER DASHBOARD
-   MOBILE FIRST DESIGN
-================================= */
+/* ==============================
+   TEACHER DASHBOARD - MOBILE FIRST
+================================ */
+
+* {
+  box-sizing: border-box;
+}
 
 .teacher-dashboard {
-  width: 100%;
   min-height: 100vh;
   background: #f1f5f9;
   color: #1e293b;
   font-family: Arial, sans-serif;
-  box-sizing: border-box;
 }
-
-.teacher-dashboard *,
-.teacher-dashboard *::before,
-.teacher-dashboard *::after {
-  box-sizing: border-box;
-}
-
-/* HEADER */
 
 .teacher-dashboard-header {
   background: #1e40af;
-  color: white;
-  padding: 18px 16px;
+  color: #ffffff;
+  padding: 14px 16px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
 }
 
 .teacher-dashboard-header h2 {
-  font-size: 19px;
-  margin: 0 0 6px;
+  margin: 0;
+  font-size: 20px;
 }
 
 .teacher-dashboard-header p {
-  margin: 0;
-  font-size: 14px;
+  margin: 4px 0 0;
+  font-size: 13px;
+  opacity: 0.9;
 }
 
-.teacher-dashboard-header button {
-  background: white;
-  color: #1e40af;
+.teacher-logout-btn {
+  background: #dc2626;
+  color: white;
   border: none;
-  border-radius: 8px;
-  padding: 11px 15px;
-  font-weight: bold;
+  border-radius: 7px;
+  padding: 10px 14px;
+  font-size: 14px;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
-/* MAIN CONTENT */
-
-.teacher-dashboard-content {
+.teacher-dashboard-main {
   width: 100%;
-  max-width: 900px;
+  max-width: 1100px;
   margin: auto;
-  padding: 16px;
+  padding: 14px;
 }
 
-.teacher-dashboard-content > h3 {
-  font-size: 20px;
-  margin: 10px 0 18px;
-}
-
-/* PROFILE CARD */
+/* ==============================
+   PROFILE
+================================ */
 
 .teacher-profile-card {
-  background: white;
+  background: #ffffff;
   padding: 18px;
   border-radius: 12px;
   margin-bottom: 20px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
-.teacher-profile-card h4 {
-  margin-top: 0;
-  color: #1e40af;
+.teacher-profile-card h3 {
+  margin: 0 0 8px;
+  font-size: 19px;
 }
 
 .teacher-profile-card p {
+  margin: 0;
+  color: #64748b;
   font-size: 14px;
-  overflow-wrap: anywhere;
 }
 
-/* DASHBOARD BUTTON GRID */
+.teacher-section-title {
+  font-size: 18px;
+  margin: 18px 0 12px;
+}
+
+/* ==============================
+   HOME MENU
+================================ */
 
 .teacher-menu-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  margin: 20px 0;
 }
 
 .teacher-menu-card {
-  min-height: 105px;
-  background: white;
+  min-width: 0;
+  min-height: 125px;
+  padding: 14px 10px;
   border: 1px solid #e2e8f0;
-  border-radius: 13px;
-  padding: 16px 10px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #1e293b;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  gap: 9px;
-  text-align: center;
-  font-size: 15px;
-  font-weight: 600;
-  color: #1e40af;
+  gap: 7px;
+  text-align: left;
   cursor: pointer;
-  box-shadow: 0 2px 7px rgba(0,0,0,0.05);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .teacher-menu-card:active {
   transform: scale(0.98);
-  background: #eff6ff;
 }
 
-/* STUDENT MANAGEMENT */
-
-.teacher-student-entry {
-  background: white;
-  padding: 18px;
-  margin: 20px 0;
-  border-radius: 12px;
-  box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+.teacher-menu-card span {
+  font-size: 27px;
 }
 
-.teacher-student-entry h3 {
-  margin-top: 0;
-  margin-bottom: 12px;
-  color: #1e293b;
+.teacher-menu-card strong {
+  font-size: 14px;
+  line-height: 1.3;
 }
 
-.teacher-student-entry button {
-  background: #2563eb;
-  color: white;
-  border: none;
-  padding: 13px 16px;
-  margin: 5px 0;
-  border-radius: 8px;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-  min-height: 46px;
+.teacher-menu-card small {
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.4;
 }
 
-.teacher-student-entry button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* STUDENT LIST */
+/* ==============================
+   STUDENT LIST
+================================ */
 
 .teacher-student-list {
-  background: white;
-  padding: 16px;
-  margin: 20px 0;
+  background: #ffffff;
+  padding: 14px;
+  margin: 10px 0 18px;
   border-radius: 12px;
-  box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
 .teacher-student-list h3 {
-  color: #1e293b;
-  margin-top: 0;
+  margin: 0 0 14px;
+  font-size: 19px;
 }
 
-/* STUDENT CARDS - FOR MOBILE LIST */
+.student-total {
+  margin: 10px 0;
+  font-size: 14px;
+}
 
 .student-list-cards {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .student-list-card {
-  background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 10px;
-  padding: 14px;
-}
-
-.student-list-card h4 {
-  margin: 0 0 10px;
-  color: #1e40af;
-  font-size: 16px;
-}
-
-.student-list-card p {
-  font-size: 13px;
-  margin: 7px 0;
+  padding: 12px;
+  background: #f8fafc;
   overflow-wrap: anywhere;
 }
 
-/* REGISTRATION STATUS */
+.student-list-card h4 {
+  font-size: 15px;
+  margin: 0 0 9px;
+  color: #1e40af;
+}
+
+.student-list-card p {
+  margin: 5px 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
 
 .student-status {
   display: inline-block;
   padding: 5px 9px;
+  margin-top: 7px;
   border-radius: 20px;
-  font-size: 12px;
-  font-weight: bold;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .student-status.registered {
@@ -214,128 +197,201 @@
   color: #92400e;
 }
 
-/* TABLE - DESKTOP / WIDE SCREEN */
-
-.teacher-student-list table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.teacher-student-list th {
-  background: #1e40af;
-  color: white;
-  padding: 11px;
-}
-
-.teacher-student-list td {
-  padding: 10px;
+.student-loading,
+.student-empty,
+.student-error {
+  padding: 12px;
+  font-size: 14px;
   text-align: center;
-  border: 1px solid #e2e8f0;
+}
+
+.student-error {
+  color: #b91c1c;
+  background: #fee2e2;
+  border-radius: 8px;
+}
+
+.student-page-info {
+  text-align: center;
   font-size: 13px;
+  font-weight: 600;
+  margin: 14px 0 4px;
 }
 
-.teacher-student-list tr:nth-child(even) {
-  background: #f1f5f9;
+/* ==============================
+   STUDENT SEARCH
+================================ */
+
+.student-search-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0;
 }
 
-/* BACK / NEXT / HOME NAVIGATION */
+.student-search-box input {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 14px;
+  background: #ffffff;
+  color: #1e293b;
+  outline: none;
+}
+
+.student-search-box input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+}
+
+.student-search-box button {
+  width: 100%;
+  padding: 11px 14px;
+  border: none;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.student-search-box .student-clear-btn {
+  background: #64748b;
+}
+
+/* ==============================
+   BACK / NEXT / HOME
+================================ */
 
 .screen-navigation {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 9px;
-  margin: 20px 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 18px 0 10px;
+  padding: 10px;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
 .screen-navigation button {
-  min-height: 46px;
+  padding: 11px 5px;
   border: none;
   border-radius: 8px;
   background: #1e40af;
-  color: white;
-  font-size: 14px;
-  font-weight: bold;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
+}
+
+.screen-navigation button:nth-child(2) {
+  background: #0f766e;
 }
 
 .screen-navigation button:disabled {
-  opacity: 0.4;
+  background: #cbd5e1;
+  color: #64748b;
   cursor: not-allowed;
 }
 
-/* VIDEO MANAGEMENT */
-
-.teacher-video-entry {
-  background: white;
-  padding: 18px;
-  border-radius: 12px;
-  margin: 20px 0;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
-}
-
-.teacher-video-entry button {
-  background: #dc2626;
-  color: white;
-  border: none;
-  border-radius: 8px;
-  padding: 12px 18px;
-  min-height: 44px;
-  cursor: pointer;
-}
-
-/* FORMS AND INPUTS */
-
-.teacher-dashboard input,
-.teacher-dashboard select,
-.teacher-dashboard textarea {
-  width: 100%;
-  max-width: 100%;
-  min-height: 44px;
-  padding: 11px;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  font-size: 15px;
-  margin: 5px 0;
-}
+/* ==============================
+   GENERAL BUTTONS
+================================ */
 
 .teacher-dashboard button {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* TABLET AND DESKTOP */
+.teacher-dashboard button:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 2px;
+}
 
-@media (min-width: 700px) {
-  .teacher-dashboard-content {
-    padding: 25px;
+/* ==============================
+   TABLET
+================================ */
+
+@media (min-width: 600px) {
+  .teacher-dashboard-main {
+    padding: 22px;
   }
 
   .teacher-menu-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .teacher-dashboard-header {
-    padding: 20px 28px;
-  }
-}
-
-/* SMALL MOBILE */
-
-@media (max-width: 380px) {
-  .teacher-dashboard-header h2 {
-    font-size: 16px;
-  }
-
-  .teacher-dashboard-content {
-    padding: 10px;
+    gap: 16px;
   }
 
   .teacher-menu-card {
-    min-height: 95px;
+    min-height: 145px;
+    padding: 18px;
+  }
+
+  .teacher-menu-card strong {
+    font-size: 16px;
+  }
+
+  .teacher-menu-card small {
     font-size: 13px;
   }
 
+  .student-search-box {
+    flex-direction: row;
+  }
+
+  .student-search-box input {
+    flex: 1;
+  }
+
+  .student-search-box button {
+    width: auto;
+    min-width: 90px;
+  }
+
+  .student-list-card {
+    padding: 16px;
+  }
+
+  .student-list-card p {
+    font-size: 14px;
+  }
+
   .screen-navigation button {
-    font-size: 12px;
-    padding: 8px 3px;
+    font-size: 14px;
+  }
+}
+
+/* ==============================
+   DESKTOP
+================================ */
+
+@media (min-width: 900px) {
+  .teacher-dashboard-header {
+    padding: 16px 28px;
+  }
+
+  .teacher-dashboard-main {
+    padding: 28px;
+  }
+
+  .teacher-menu-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .student-list-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .teacher-student-list {
+    padding: 22px;
+  }
+
+  .screen-navigation {
+    max-width: 450px;
+    margin: 20px auto;
   }
 }
