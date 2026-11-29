@@ -3,18 +3,24 @@ const mongoose = require("mongoose");
 
 const sectionSchema = new mongoose.Schema(
   {
-    name: {
-      type: String,
-      required: true,
-      trim: true,
-      uppercase: true,
-      maxlength: 10
+    // School identification
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "School",
+      required: true
     },
 
+    // Class identification
     classId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Class",
       required: true
+    },
+
+    name: {
+      type: String,
+      required: true,
+      trim: true
     },
 
     isActive: {
@@ -22,16 +28,23 @@ const sectionSchema = new mongoose.Schema(
       default: true
     }
   },
-  { timestamps: true }
+  {
+    timestamps: true
+  }
 );
 
-// एक Class में Section का नाम Unique रहेगा
+// Same section name can exist in different schools.
+// Within one school and class, section name must be unique.
 sectionSchema.index(
-  { name: 1, classId: 1 },
+  { schoolId: 1, classId: 1, name: 1 },
   { unique: true }
 );
 
-module.exports = mongoose.model(
-  "Section",
-  sectionSchema
-);
+// School-wise active section search
+sectionSchema.index({
+  schoolId: 1,
+  classId: 1,
+  isActive: 1
+});
+
+module.exports = mongoose.model("Section", sectionSchema);
