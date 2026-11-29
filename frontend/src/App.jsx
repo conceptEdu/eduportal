@@ -1,12 +1,11 @@
+
 import { useState } from "react";
 
-import ClassSelection from "./pages/ClassSelection";
 import StreamSelection from "./pages/StreamSelection";
 import SubjectSelection from "./pages/SubjectSelection";
 import ChapterSelection from "./pages/ChapterSelection";
 import ChapterContentHub from "./pages/ChapterContentHub";
 import TeacherVideoManagement from "./pages/TeacherVideoManagement";
-import BackendTest from "./components/BackendTest";
 
 import TeacherLogin from "./pages/TeacherLogin";
 import TeacherDashboard from "./pages/TeacherDashboard";
@@ -17,7 +16,24 @@ import StudentDashboard from "./pages/StudentDashboard";
 
 import "./App.css";
 
+// Identify school using current subdomain
+const getSchoolName = () => {
+  const hostname = window.location.hostname.toLowerCase();
+
+  if (hostname === "knhs.portalssp.in") {
+    return "K.N. PLUS 2 HIGH SCHOOL ICHAK";
+  }
+
+  if (hostname === "phskandsar.portalssp.in") {
+    return "PROJECT PLUS 2 HIGH SCHOOL KANDSAR";
+  }
+
+  return "EduPortal";
+};
+
 function App() {
+  const schoolName = getSchoolName();
+
   const [selectedClass, setSelectedClass] = useState(null);
   const [selectedStream, setSelectedStream] = useState(null);
   const [selectedSubject, setSelectedSubject] = useState(null);
@@ -25,40 +41,40 @@ function App() {
 
   const [history, setHistory] = useState([]);
 
-  const [teacher, setTeacher] = useState(() => {
-    try {
-      const savedUser = sessionStorage.getItem("eduportal_user");
-      return savedUser ? JSON.parse(savedUser) : null;
-    } catch {
-      return null;
-    }
-  });
-
-  const [student, setStudent] = useState(() => {
-    try {
-      const savedUser = sessionStorage.getItem("eduportal_user");
-      const user = savedUser ? JSON.parse(savedUser) : null;
-
-      return user?.role === "student" ? user : null;
-    } catch {
-      return null;
-    }
-  });
-
-  const [step, setStep] = useState(() => {
+  const [savedUser] = useState(() => {
     try {
       const token = sessionStorage.getItem("eduportal_token");
-      const savedUser = sessionStorage.getItem("eduportal_user");
-      const user = savedUser ? JSON.parse(savedUser) : null;
+      const userData = sessionStorage.getItem("eduportal_user");
+      const user = userData ? JSON.parse(userData) : null;
 
-      if (!token || !user) return "class";
+      if (!token || !user || !user.role) return null;
 
-      return user.role === "student"
-        ? "student-dashboard"
-        : "teacher-dashboard";
+      if (!["student", "teacher", "admin"].includes(user.role)) {
+        return null;
+      }
+
+      return user;
     } catch {
-      return "class";
+      return null;
     }
+  });
+
+  const [teacher, setTeacher] = useState(
+    savedUser && ["teacher", "admin"].includes(savedUser.role)
+      ? savedUser
+      : null
+  );
+
+  const [student, setStudent] = useState(
+    savedUser?.role === "student" ? savedUser : null
+  );
+
+  const [step, setStep] = useState(() => {
+    if (!savedUser) return "home";
+
+    return savedUser.role === "student"
+      ? "student-dashboard"
+      : "teacher-dashboard";
   });
 
   // Current Page
@@ -95,7 +111,10 @@ function App() {
 
   // Back
   const handleBack = () => {
-    if (history.length === 0) return;
+    if (history.length === 0) {
+      setStep(student ? "student-dashboard" : "home");
+      return;
+    }
 
     const previousPage = history[history.length - 1];
 
@@ -110,30 +129,14 @@ function App() {
     setSelectedStream(null);
     setSelectedSubject(null);
     setSelectedChapter(null);
-    setStep("class");
-  };
 
-  // Class Selection
-  const handleClassSelect = (classItem) => {
-    setSelectedClass(classItem);
-    setSelectedStream(null);
-    setSelectedSubject(null);
-    setSelectedChapter(null);
-
-    navigate(
-      classItem.hasStreams ? "stream" : "subject",
-      {
-        selectedClass: classItem,
-        selectedStream: null,
-        selectedSubject: null,
-        selectedChapter: null
-      }
-    );
+    setStep(student ? "student-dashboard" : "home");
   };
 
   // Teacher Login
   const handleTeacherLogin = (user) => {
     setTeacher(user);
+    setStudent(null);
     setHistory([]);
     setStep("teacher-dashboard");
   };
@@ -141,6 +144,7 @@ function App() {
   // Student Login
   const handleStudentLogin = (user) => {
     setStudent(user);
+    setTeacher(null);
     setHistory([]);
     setStep("student-dashboard");
   };
@@ -151,6 +155,7 @@ function App() {
     sessionStorage.removeItem("eduportal_user");
 
     setTeacher(null);
+    setStudent(null);
     handleHome();
   };
 
@@ -160,90 +165,99 @@ function App() {
     sessionStorage.removeItem("eduportal_user");
 
     setStudent(null);
+    setTeacher(null);
     setHistory([]);
-    setStep("student-login");
+    setStep("home");
   };
 
   return (
-    <>
-      {/* Home Page */}
-      {step === "class" && (
-        <>
-          <div className="teacher-entry">
-            <button onClick={() => setStep("teacher-login")}>
-              Teacher Login
-            </button>
+    <div className="app">
 
-            <button onClick={() => setStep("student-login")}>
-              Student Login
-            </button>
+      {/* School Home Page */}
+      {step === "home" && (
+        <main className="container">
+          <div className="school-home">
+            <div className="school-logo">
+              <span role="img" aria-label="School">
+                🏫
+              </span>
+            </div>
 
-            <button onClick={() => setStep("student-registration")}>
-              Student Registration
-            </button>
+            <h1>{schoolName}</h1>
+            <h2>EduPortal</h2>
 
-            <button onClick={() => setStep("backend-test")}>
-              Test Backend Connection
-            </button>
+            <p>
+              Welcome to the School Learning Portal
+            </p>
 
+            <div className="school-login-options">
+
+              <button
+                className="login-button"
+                onClick={() => setStep("teacher-login")}
+              >
+                Teacher Login
+              </button>
+
+              <button
+                className="login-button"
+                onClick={() => setStep("student-login")}
+              >
+                Student Login
+              </button>
+
+              <button
+                className="registration-button"
+                onClick={() => setStep("student-registration")}
+              >
+                Student Registration
+              </button>
+
+            </div>
           </div>
-
-          <ClassSelection
-            onSelect={handleClassSelect}
-            onHome={handleHome}
-          />
-        </>
+        </main>
       )}
-
-      {/* Backend Connection Test */}
-{step === "backend-test" && (
-  <div>
-    <BackendTest />
-
-
-    <button onClick={() => setStep("class")}>
-      Back to Home
-    </button>
-  </div>
-)}
-
-
-      {/* Student Registration */}
-      {step === "student-registration" && (
-  <StudentRegistration
-    onRegistered={handleStudentLogin}
-  />
-)}
-
-
-      {/* Student Login */}
-      {step === "student-login" && (
-        <StudentLogin
-          onLogin={handleStudentLogin}
-          onRegister={() => setStep("student-registration")}
-        />
-      )}
-
-      {/* Student Dashboard */}
-     {step === "student-dashboard" && (
-  <StudentDashboard
-    student={student}
-    onLogout={handleStudentLogout}
-    onOpenChapter={(chapter) => {
-      setSelectedChapter(chapter);
-      setStep("hub");
-    }}
-  />
-)}
-
 
       {/* Teacher Login */}
       {step === "teacher-login" && (
-        <TeacherLogin onLogin={handleTeacherLogin} />
+        <div>
+          <button onClick={() => setStep("home")}>
+            ← Back to Home
+          </button>
+
+          <TeacherLogin onLogin={handleTeacherLogin} />
+        </div>
+      )}
+
+      {/* Student Login */}
+      {step === "student-login" && (
+        <div>
+          <button onClick={() => setStep("home")}>
+            ← Back to Home
+          </button>
+
+          <StudentLogin
+            onLogin={handleStudentLogin}
+            onRegister={() => setStep("student-registration")}
+          />
+        </div>
+      )}
+
+      {/* Student Registration */}
+      {step === "student-registration" && (
+        <div>
+          <button onClick={() => setStep("home")}>
+            ← Back to Home
+          </button>
+
+          <StudentRegistration
+            onRegistered={handleStudentLogin}
+          />
+        </div>
       )}
 
       {/* Teacher Dashboard */}
-      {step === "teacher-dashboard" && (
+      {step === "teacher-dashboard" && teacher && (
         <TeacherDashboard
           teacher={teacher}
           onLogout={handleTeacherLogout}
@@ -256,8 +270,20 @@ function App() {
         <TeacherVideoManagement />
       )}
 
+      {/* Student Dashboard */}
+      {step === "student-dashboard" && student && (
+        <StudentDashboard
+          student={student}
+          onLogout={handleStudentLogout}
+          onOpenChapter={(chapter) => {
+            setSelectedChapter(chapter);
+            setStep("hub");
+          }}
+        />
+      )}
+
       {/* Stream Selection */}
-      {step === "stream" && (
+      {step === "stream" && selectedClass && (
         <StreamSelection
           classId={selectedClass._id}
           onBack={handleBack}
@@ -271,7 +297,7 @@ function App() {
       )}
 
       {/* Subject Selection */}
-      {step === "subject" && (
+      {step === "subject" && selectedClass && (
         <SubjectSelection
           classId={selectedClass._id}
           streamId={selectedStream}
@@ -286,7 +312,7 @@ function App() {
       )}
 
       {/* Chapter Selection */}
-      {step === "chapter" && (
+      {step === "chapter" && selectedSubject && (
         <ChapterSelection
           subjectId={selectedSubject._id}
           onBack={handleBack}
@@ -300,14 +326,15 @@ function App() {
       )}
 
       {/* Chapter Content */}
-      {step === "hub" && (
+      {step === "hub" && selectedChapter && (
         <ChapterContentHub
           chapter={selectedChapter}
           onBack={handleBack}
           onHome={handleHome}
         />
       )}
-    </>
+
+    </div>
   );
 }
 
