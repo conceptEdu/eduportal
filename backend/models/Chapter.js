@@ -1,7 +1,15 @@
+
 const mongoose = require("mongoose");
 
 const chapterSchema = new mongoose.Schema(
   {
+    // School identification
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "School",
+      required: true
+    },
+
     title: {
       type: String,
       required: true,
@@ -38,9 +46,18 @@ const chapterSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Chapter number unique within each school and subject
 chapterSchema.index(
-  { subjectId: 1, chapterNumber: 1 },
+  { schoolId: 1, subjectId: 1, chapterNumber: 1 },
   { unique: true }
 );
+
+// School-wise chapter search
+chapterSchema.index({
+  schoolId: 1,
+  subjectId: 1,
+  isActive: 1,
+  chapterNumber: 1
+});
 
 module.exports = mongoose.model("Chapter", chapterSchema);
