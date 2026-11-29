@@ -1,4 +1,5 @@
 
+const mongoose = require("mongoose");
 const User = require("../models/User");
 const StudentAdmission = require("../models/StudentAdmission");
 const TeacherAssignment = require("../models/TeacherAssignment");
@@ -8,7 +9,12 @@ const escapeRegex = (value) =>
   value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // Fetch and combine Registered + Pending students
-const fetchCombinedStudents = async (userFilter, admissionFilter, page, limit) => {
+const fetchCombinedStudents = async (
+  userFilter,
+  admissionFilter,
+  page,
+  limit
+) => {
   const pageNumber = Math.max(1, Number(page) || 1);
   const pageSize = Math.min(100, Math.max(1, Number(limit) || 50));
 
@@ -28,7 +34,6 @@ const fetchCombinedStudents = async (userFilter, admissionFilter, page, limit) =
       .lean()
   ]);
 
-  // Registered students
   const combined = registeredStudents.map((student) => ({
     _id: student._id,
     name: student.name,
@@ -40,7 +45,6 @@ const fetchCombinedStudents = async (userFilter, admissionFilter, page, limit) =
     registrationStatus: "Registered"
   }));
 
-  // Store registered admission numbers to prevent duplicates
   const registeredNumbers = new Set(
     registeredStudents
       .map((student) =>
@@ -49,7 +53,6 @@ const fetchCombinedStudents = async (userFilter, admissionFilter, page, limit) =
       .filter(Boolean)
   );
 
-  // Add only unclaimed admissions that are not already registered
   for (const admission of pendingStudents) {
     const admissionNumber = String(
       admission.admissionNumber || ""
@@ -74,14 +77,11 @@ const fetchCombinedStudents = async (userFilter, admissionFilter, page, limit) =
     }
   }
 
-  // Sort by student name
   combined.sort((a, b) =>
     (a.name || "").localeCompare(b.name || "")
   );
 
   const total = combined.length;
-
-  // Apply pagination after combining both collections
   const startIndex = (pageNumber - 1) * pageSize;
   const data = combined.slice(startIndex, startIndex + pageSize);
 
@@ -94,6 +94,12 @@ const fetchCombinedStudents = async (userFilter, admissionFilter, page, limit) =
   };
 };
 
+// Validate optional MongoDB IDs
+const validateOptionalIds = (values) => {
+  return Object.values(values).every(
+    (value) => !value || mongoose.Types.ObjectId.isValid(value)
+  );
+};
 
 // =====================================
 // 1. GET ALL STUDENTS
@@ -102,6 +108,15 @@ const fetchCombinedStudents = async (userFilter, admissionFilter, page, limit) =
 
 const getAllStudents = async (req, res) => {
   try {
+    const schoolId = req.schoolId;
+
+    if (!schoolId) {
+      return res.status(400).json({
+        success: false,
+        message: "School ID is missing"
+      });
+    }
+
     const {
       classId,
       sectionId,
@@ -111,12 +126,21 @@ const getAllStudents = async (req, res) => {
       limit = 50
     } = req.query;
 
+    if (!validateOptionalIds({ classId, sectionId, streamId })) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Class, Section or Stream ID"
+      });
+    }
+
     const userFilter = {
+      schoolId,
       role: "student",
       isActive: true
     };
 
     const admissionFilter = {
+      schoolId,
       isActive: true,
       isClaimed: false
     };
@@ -136,17 +160,18 @@ const getAllStudents = async (req, res) => {
       admissionFilter.streamId = streamId;
     }
 
-    if (search) {
-      const searchRegex = new RegExp(escapeRegex(search), "i");
+    if (search && search.trim()) {
+      const searchRegex = new RegExp(
+        escapeRegex(search.trim()),
+        "i"
+      );
 
-      const searchCondition = {
+      userFilter.$and = [{
         $or: [
           { name: searchRegex },
           { admissionNumber: searchRegex }
         ]
-      };
-
-      userFilter.$and = [searchCondition];
+      }];
 
       admissionFilter.$or = [
         { studentName: searchRegex },
@@ -183,7 +208,6 @@ const getAllStudents = async (req, res) => {
   }
 };
 
-
 // =====================================
 // 2. GET STUDENTS OF ASSIGNED CLASSES
 // Teacher only
@@ -191,10 +215,23 @@ const getAllStudents = async (req, res) => {
 
 const getMyClassStudents = async (req, res) => {
   try {
+    const schoolId = req.schoolId;
+    const teacherId = req.user.userId;
+
+    if (!schoolId || !teacherId) {
+      return res.status(400).json({
+        success: false,
+        message: "School ID or Teacher ID is missing"
+      });
+    }
+
     const assignments = await TeacherAssignment.find({
-      teacherId: req.user.userId,
+      schoolId,
+      teacherId,
       isActive: true
-    }).select("classId sectionId").lean();
+    })
+      .select("classId sectionId")
+      .lean();
 
     if (!assignments.length) {
       return res.status(200).json({
@@ -222,19 +259,24 @@ const getMyClassStudents = async (req, res) => {
     } = req.query;
 
     const userFilter = {
+      schoolId,
       role: "student",
       isActive: true,
       $or: assignedSections
     };
 
     const admissionFilter = {
+      schoolId,
       isActive: true,
       isClaimed: false,
       $or: assignedSections
     };
 
-    if (search) {
-      const searchRegex = new RegExp(escapeRegex(search), "i");
+    if (search && search.trim()) {
+      const searchRegex = new RegExp(
+        escapeRegex(search.trim()),
+        "i"
+      );
 
       userFilter.$and = [{
         $or: [
@@ -279,7 +321,6 @@ const getMyClassStudents = async (req, res) => {
     });
   }
 };
-
 
 module.exports = {
   getAllStudents,
