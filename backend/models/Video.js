@@ -1,7 +1,15 @@
+
 const mongoose = require("mongoose");
 
 const videoSchema = new mongoose.Schema(
   {
+    // School identification
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "School",
+      required: true
+    },
+
     title: {
       type: String,
       required: true,
@@ -62,7 +70,19 @@ const videoSchema = new mongoose.Schema(
   }
 );
 
-videoSchema.index({ chapterId: 1, isPublished: 1, displayOrder: 1 });
-videoSchema.index({ createdBy: 1, createdAt: -1 });
+// School-wise video listing
+videoSchema.index({
+  schoolId: 1,
+  chapterId: 1,
+  isPublished: 1,
+  displayOrder: 1
+});
+
+// School-wise teacher video management
+videoSchema.index({
+  schoolId: 1,
+  createdBy: 1,
+  createdAt: -1
+});
 
 module.exports = mongoose.model("Video", videoSchema);
