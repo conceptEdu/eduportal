@@ -1,3 +1,4 @@
+
 const express = require("express");
 const router = express.Router();
 
@@ -10,11 +11,16 @@ const {
   deleteVideo
 } = require("../controllers/videoController");
 
-const {protect} = require("../middlewares/authMiddleware");
+const { protect } = require("../middlewares/authMiddleware");
 const { authorize } = require("../middlewares/roleMiddleware");
 
-// Student: Published Videos
-router.get("/chapter/:chapterId", getVideosByChapter);
+// Student: Published Videos - Login Required
+router.get(
+  "/chapter/:chapterId",
+  protect,
+  authorize("student"),
+  getVideosByChapter
+);
 
 // Teacher/Admin: Manage Videos
 router.get(
