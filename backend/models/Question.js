@@ -1,7 +1,15 @@
+
 const mongoose = require("mongoose");
 
 const questionSchema = new mongoose.Schema(
   {
+    // School identification
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "School",
+      required: true
+    },
+
     chapterId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Chapter",
@@ -60,6 +68,18 @@ const questionSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-questionSchema.index({ chapterId: 1, isPublished: 1 });
+// School-wise question search
+questionSchema.index({
+  schoolId: 1,
+  chapterId: 1,
+  isPublished: 1
+});
+
+// School-wise question creator search
+questionSchema.index({
+  schoolId: 1,
+  createdBy: 1,
+  createdAt: -1
+});
 
 module.exports = mongoose.model("Question", questionSchema);
