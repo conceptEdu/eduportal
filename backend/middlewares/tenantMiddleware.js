@@ -9,18 +9,22 @@ const ALLOWED_DOMAINS = [
 const tenantMiddleware = async (req, res, next) => {
   try {
     const origin = req.get("origin");
-
-    if (!origin) {
-      return res.status(400).json({
-        success: false,
-        message: "School origin is required."
-      });
-    }
+    const schoolDomainHeader = req.get("x-school-domain");
 
     let hostname;
 
-    try {
-      const url = new URL(origin);
+    // Browser request: identify school from Origin
+    if (origin) {
+      let url;
+
+      try {
+        url = new URL(origin);
+      } catch {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid school origin."
+        });
+      }
 
       if (
         process.env.NODE_ENV === "production" &&
@@ -33,10 +37,14 @@ const tenantMiddleware = async (req, res, next) => {
       }
 
       hostname = url.hostname.toLowerCase();
-    } catch {
+    } 
+    // Postman / API testing: use explicit school domain
+    else if (schoolDomainHeader) {
+      hostname = schoolDomainHeader.trim().toLowerCase();
+    } else {
       return res.status(400).json({
         success: false,
-        message: "Invalid school origin."
+        message: "School origin or X-School-Domain is required."
       });
     }
 
