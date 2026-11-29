@@ -1,11 +1,18 @@
+
 const mongoose = require("mongoose");
 
 const studentAdmissionSchema = new mongoose.Schema(
   {
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "School",
+      required: true,
+      index: true
+    },
+
     admissionNumber: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
       uppercase: true
     },
@@ -23,11 +30,12 @@ const studentAdmissionSchema = new mongoose.Schema(
       ref: "Class",
       required: true
     },
+
     sectionId: {
-  type: mongoose.Schema.Types.ObjectId,
-  ref: "Section",
-  default: null
-},
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Section",
+      default: null
+    },
 
     streamId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -78,12 +86,22 @@ const studentAdmissionSchema = new mongoose.Schema(
       required: true
     }
   },
-  { timestamps: true }
+  {
+    timestamps: true
+  }
 );
 
+// Admission Number unique within each school
+studentAdmissionSchema.index(
+  { schoolId: 1, admissionNumber: 1 },
+  { unique: true }
+);
+
+// School-wise admission search
 studentAdmissionSchema.index({
-  admissionNumber: 1,
-  isActive: 1
+  schoolId: 1,
+  isActive: 1,
+  admissionNumber: 1
 });
 
 module.exports = mongoose.model(
