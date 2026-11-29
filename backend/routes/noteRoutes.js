@@ -1,3 +1,4 @@
+
 const express = require("express");
 const router = express.Router();
 
@@ -13,8 +14,13 @@ const {
 const { protect } = require("../middlewares/authMiddleware");
 const { authorize } = require("../middlewares/roleMiddleware");
 
-// Student API - Published Notes
-router.get("/chapter/:chapterId", getNotesByChapter);
+// Student: Published Notes - Login Required
+router.get(
+  "/chapter/:chapterId",
+  protect,
+  authorize("student"),
+  getNotesByChapter
+);
 
 // Teacher / Admin APIs
 router.get(
