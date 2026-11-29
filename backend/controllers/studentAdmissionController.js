@@ -1,3 +1,4 @@
+
 const StudentAdmission = require("../models/StudentAdmission");
 const Class = require("../models/Class");
 const Section = require("../models/Section");
@@ -5,10 +6,23 @@ const Stream = require("../models/Stream");
 
 const bcrypt = require("bcryptjs");
 const crypto = require("crypto");
+const xlsx = require("xlsx");
+const { google } = require("googleapis");
+
+// Get and validate current school
+const getSchoolId = (req) => {
+  if (!req.schoolId) {
+    throw new Error("School identification is required");
+  }
+
+  return req.schoolId;
+};
 
 // Create single student admission
 const createStudentAdmission = async (req, res) => {
   try {
+    const schoolId = getSchoolId(req);
+
     const {
       admissionNumber,
       studentName,
@@ -17,31 +31,33 @@ const createStudentAdmission = async (req, res) => {
       streamId
     } = req.body;
 
-    // 1. Validate required fields
-    if (
-      !admissionNumber ||
-      !studentName ||
-      !classId
-    ) {
+    if (!admissionNumber || !studentName || !classId) {
       return res.status(400).json({
         success: false,
         message: "Admission Number, Student Name and Class are required"
       });
     }
 
-    const normalizedAdmissionNumber =
-      admissionNumber.trim().toUpperCase();
+    const normalizedAdmissionNumber = String(admissionNumber)
+      .trim()
+      .toUpperCase();
 
-    if (studentName.trim().length < 2) {
+    const normalizedStudentName = String(studentName).trim();
+
+    if (
+      normalizedStudentName.length < 2 ||
+      normalizedStudentName.length > 100
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Student name must have at least 2 characters"
+        message: "Student name must contain 2 to 100 characters"
       });
     }
 
-    // 2. Check active class
+    // Check class within the same school
     const selectedClass = await Class.findOne({
       _id: classId,
+      schoolId,
       isActive: true
     });
 
@@ -51,28 +67,30 @@ const createStudentAdmission = async (req, res) => {
         message: "Invalid or inactive class"
       });
     }
-    // 3. Validate Section
-if (!sectionId) {
-  return res.status(400).json({
-    success: false,
-    message: "Section is required"
-  });
-}
 
-const selectedSection = await Section.findOne({
-  _id: sectionId,
-  classId: selectedClass._id,
-  isActive: true
-});
+    // Validate section within the same school and class
+    if (!sectionId) {
+      return res.status(400).json({
+        success: false,
+        message: "Section is required"
+      });
+    }
 
-if (!selectedSection) {
-  return res.status(400).json({
-    success: false,
-    message: "Invalid or inactive section for selected class"
-  });
-}
+    const selectedSection = await Section.findOne({
+      _id: sectionId,
+      schoolId,
+      classId: selectedClass._id,
+      isActive: true
+    });
 
-    // 4. Validate stream
+    if (!selectedSection) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or inactive section for selected class"
+      });
+    }
+
+    // Validate stream within the same school and class
     let selectedStream = null;
 
     if (selectedClass.hasStreams) {
@@ -85,6 +103,7 @@ if (!selectedSection) {
 
       selectedStream = await Stream.findOne({
         _id: streamId,
+        schoolId,
         classId: selectedClass._id,
         isActive: true
       });
@@ -102,19 +121,20 @@ if (!selectedSection) {
       });
     }
 
-    // 5. Check duplicate admission number
+    // Check duplicate within the same school
     const existingAdmission = await StudentAdmission.findOne({
+      schoolId,
       admissionNumber: normalizedAdmissionNumber
     });
 
     if (existingAdmission) {
       return res.status(409).json({
         success: false,
-        message: "Admission Number already exists"
+        message: "Admission Number already exists in this school"
       });
     }
 
-    // 6. Generate secure random PIN
+    // Generate secure PIN
     const registrationPIN = crypto
       .randomInt(100000, 1000000)
       .toString();
@@ -124,15 +144,15 @@ if (!selectedSection) {
       12
     );
 
-    // 7. PIN validity: 24 hours
     const pinExpiresAt = new Date(
       Date.now() + 24 * 60 * 60 * 1000
     );
 
-    // 8. Create admission record
+    // Create school-specific admission
     const admission = await StudentAdmission.create({
+      schoolId,
       admissionNumber: normalizedAdmissionNumber,
-      studentName: studentName.trim(),
+      studentName: normalizedStudentName,
       classId: selectedClass._id,
       sectionId: selectedSection._id,
       streamId: selectedStream?._id || null,
@@ -141,7 +161,6 @@ if (!selectedSection) {
       createdBy: req.user.userId
     });
 
-    // 9. Return PIN only once to authorized creator
     return res.status(201).json({
       success: true,
       message: "Student admission created successfully",
@@ -158,15 +177,12 @@ if (!selectedSection) {
     });
 
   } catch (error) {
-    console.error(
-      "Create Student Admission Error:",
-      error.message
-    );
+    console.error("Create Student Admission Error:", error.message);
 
     if (error.code === 11000) {
       return res.status(409).json({
         success: false,
-        message: "Admission Number already exists"
+        message: "Admission Number already exists in this school"
       });
     }
 
@@ -177,11 +193,7 @@ if (!selectedSection) {
   }
 };
 
-const xlsx = require("xlsx");
-const { google } = require("googleapis");
-
-
-// Google Sheet URL से Spreadsheet ID निकालना
+// Google Sheet URL se Spreadsheet ID nikalein
 const getSpreadsheetId = (url) => {
   if (typeof url !== "string") {
     throw new Error("Google Sheets URL is required");
@@ -198,7 +210,7 @@ const getSpreadsheetId = (url) => {
   return match[1];
 };
 
-// Excel / CSV Buffer पढ़ना
+// Excel / CSV Buffer read karein
 const readUploadedFile = (buffer) => {
   const workbook = xlsx.read(buffer, {
     type: "buffer",
@@ -217,8 +229,12 @@ const readUploadedFile = (buffer) => {
   });
 };
 
-// Google Sheets से Rows पढ़ना
-const readGoogleSheet = async (url, accessType, range = "Sheet1!A:D") => {
+// Google Sheets se rows read karein
+const readGoogleSheet = async (
+  url,
+  accessType,
+  range = "Sheet1!A:D"
+) => {
   const spreadsheetId = getSpreadsheetId(url);
 
   let auth;
@@ -229,6 +245,7 @@ const readGoogleSheet = async (url, accessType, range = "Sheet1!A:D") => {
     }
 
     auth = process.env.GOOGLE_SHEETS_API_KEY;
+
   } else if (accessType === "private") {
     if (!process.env.GOOGLE_SERVICE_ACCOUNT_FILE) {
       throw new Error("Service Account file is not configured");
@@ -242,6 +259,7 @@ const readGoogleSheet = async (url, accessType, range = "Sheet1!A:D") => {
     });
 
     auth = await serviceAuth.getClient();
+
   } else {
     throw new Error("Invalid Google Sheets access type");
   }
@@ -262,8 +280,8 @@ const readGoogleSheet = async (url, accessType, range = "Sheet1!A:D") => {
     return [];
   }
 
-  const headers = values[0].map((h) =>
-    String(h).trim()
+  const headers = values[0].map((header) =>
+    String(header).trim()
   );
 
   return values.slice(1).map((row) => {
@@ -279,6 +297,8 @@ const readGoogleSheet = async (url, accessType, range = "Sheet1!A:D") => {
 
 // Common Import Function
 const importStudentRows = async (rows, req, res) => {
+  const schoolId = getSchoolId(req);
+
   if (!Array.isArray(rows) || rows.length === 0) {
     return res.status(400).json({
       success: false,
@@ -328,17 +348,23 @@ const importStudentRows = async (rows, req, res) => {
       }
 
       if (seenAdmissionNumbers.has(admissionNumber)) {
-        throw new Error("Duplicate Admission Number in uploaded data");
+        throw new Error(
+          "Duplicate Admission Number in uploaded data"
+        );
       }
 
       seenAdmissionNumbers.add(admissionNumber);
 
+      // Check duplicate only within this school
       const existing = await StudentAdmission.findOne({
+        schoolId,
         admissionNumber
       });
 
       if (existing) {
-        throw new Error("Admission Number already exists");
+        throw new Error(
+          "Admission Number already exists in this school"
+        );
       }
 
       const classNumber = Number(
@@ -353,7 +379,9 @@ const importStudentRows = async (rows, req, res) => {
         throw new Error("Invalid Class");
       }
 
+      // Find class within this school
       const selectedClass = await Class.findOne({
+        schoolId,
         classNumber,
         isActive: true
       });
@@ -369,11 +397,14 @@ const importStudentRows = async (rows, req, res) => {
           throw new Error("Stream is required for this class");
         }
 
+        const escapedStream = streamValue.replace(
+          /[.*+?^${}()|[\]\\]/g,
+          "\\$&"
+        );
+
         selectedStream = await Stream.findOne({
-          name: new RegExp(
-            `^${streamValue.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
-            "i"
-          ),
+          schoolId,
+          name: new RegExp(`^${escapedStream}$`, "i"),
           classId: selectedClass._id,
           isActive: true
         });
@@ -381,6 +412,7 @@ const importStudentRows = async (rows, req, res) => {
         if (!selectedStream) {
           throw new Error("Invalid Stream for selected class");
         }
+
       } else if (streamValue) {
         throw new Error("Stream is not applicable for this class");
       }
@@ -395,9 +427,11 @@ const importStudentRows = async (rows, req, res) => {
       );
 
       const admission = await StudentAdmission.create({
+        schoolId,
         admissionNumber,
         studentName,
         classId: selectedClass._id,
+        sectionId: null,
         streamId: selectedStream?._id || null,
         registrationPinHash,
         pinExpiresAt: new Date(
@@ -409,8 +443,8 @@ const importStudentRows = async (rows, req, res) => {
       results.push({
         row: rowNumber,
         status: "success",
-        admissionNumber,
-        studentName,
+        admissionNumber: admission.admissionNumber,
+        studentName: admission.studentName,
         registrationPIN
       });
 
@@ -445,6 +479,8 @@ const importStudentRows = async (rows, req, res) => {
 // Excel / CSV Import
 const importStudentAdmissionsFile = async (req, res) => {
   try {
+    getSchoolId(req);
+
     if (!req.file) {
       return res.status(400).json({
         success: false,
@@ -469,6 +505,8 @@ const importStudentAdmissionsFile = async (req, res) => {
 // Google Sheets Import
 const importStudentAdmissionsSheet = async (req, res) => {
   try {
+    getSchoolId(req);
+
     const { url, accessType, range } = req.body;
 
     if (!url || !accessType) {
@@ -496,10 +534,11 @@ const importStudentAdmissionsSheet = async (req, res) => {
   }
 };
 
-
 // Copy-Paste Bulk Import
 const importStudentAdmissionsPaste = async (req, res) => {
   try {
+    getSchoolId(req);
+
     const { text } = req.body;
 
     if (!text || typeof text !== "string") {
@@ -509,11 +548,10 @@ const importStudentAdmissionsPaste = async (req, res) => {
       });
     }
 
-    // Tab-separated data from Excel / Google Sheets
     const lines = text
       .trim()
       .split(/\r?\n/)
-      .filter(line => line.trim() !== "");
+      .filter((line) => line.trim() !== "");
 
     if (lines.length < 2) {
       return res.status(400).json({
@@ -522,10 +560,9 @@ const importStudentAdmissionsPaste = async (req, res) => {
       });
     }
 
-    // Read header row
     const headers = lines[0]
       .split("\t")
-      .map(header =>
+      .map((header) =>
         header.trim().toLowerCase().replace(/[\s_]/g, "")
       );
 
@@ -536,7 +573,7 @@ const importStudentAdmissionsPaste = async (req, res) => {
     ];
 
     const missingHeaders = requiredHeaders.filter(
-      header => !headers.includes(header)
+      (header) => !headers.includes(header)
     );
 
     if (missingHeaders.length > 0) {
@@ -546,8 +583,7 @@ const importStudentAdmissionsPaste = async (req, res) => {
       });
     }
 
-    // Convert pasted rows into objects
-    const rows = lines.slice(1).map(line => {
+    const rows = lines.slice(1).map((line) => {
       const values = line.split("\t");
       const item = {};
 
@@ -574,7 +610,6 @@ const importStudentAdmissionsPaste = async (req, res) => {
     });
   }
 };
-
 
 module.exports = {
   createStudentAdmission,
