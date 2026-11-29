@@ -3,9 +3,9 @@ const mongoose = require("mongoose");
 
 const answerSchema = new mongoose.Schema(
   {
-    questionId: {
+    mcqId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Question",
+      ref: "MCQ",
       required: true
     },
 
@@ -26,11 +26,11 @@ const answerSchema = new mongoose.Schema(
 
 const resultSchema = new mongoose.Schema(
   {
-    // School identification
     schoolId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "School",
-      required: true
+      required: true,
+      index: true
     },
 
     studentId: {
