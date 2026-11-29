@@ -1,3 +1,4 @@
+
 const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
@@ -5,8 +6,15 @@ const jwt = require("jsonwebtoken");
 const loginTeacher = async (req, res) => {
   try {
     const { email, password } = req.body;
+    const schoolId = req.schoolId;
 
-    // Validate input
+    if (!schoolId) {
+      return res.status(400).json({
+        success: false,
+        message: "School identification required"
+      });
+    }
+
     if (!email || !password) {
       return res.status(400).json({
         success: false,
@@ -21,8 +29,8 @@ const loginTeacher = async (req, res) => {
       });
     }
 
-    // Find active Teacher or Admin
     const user = await User.findOne({
+      schoolId,
       email: email.trim().toLowerCase(),
       role: { $in: ["teacher", "admin"] },
       isActive: true
@@ -35,7 +43,6 @@ const loginTeacher = async (req, res) => {
       });
     }
 
-    // Verify password
     const isMatch = await bcrypt.compare(
       password,
       user.password
@@ -48,17 +55,17 @@ const loginTeacher = async (req, res) => {
       });
     }
 
-    // Generate JWT
     const token = jwt.sign(
       {
         userId: user._id.toString(),
-        role: user.role
+        role: user.role,
+        schoolId: user.schoolId.toString()
       },
       process.env.JWT_SECRET,
       { expiresIn: "1d" }
     );
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Login successful",
       token,
@@ -66,14 +73,15 @@ const loginTeacher = async (req, res) => {
         id: user._id,
         name: user.name,
         email: user.email,
-        role: user.role
+        role: user.role,
+        schoolId: user.schoolId
       }
     });
 
   } catch (error) {
-    console.error("Teacher Login Error:", error.message);
+    console.error("Teacher Login Error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Server error during login"
     });
@@ -83,6 +91,14 @@ const loginTeacher = async (req, res) => {
 const createTeacher = async (req, res) => {
   try {
     const { name, email, password } = req.body;
+    const schoolId = req.schoolId;
+
+    if (!schoolId) {
+      return res.status(400).json({
+        success: false,
+        message: "School identification required"
+      });
+    }
 
     if (!name || !email || !password) {
       return res.status(400).json({
@@ -108,13 +124,14 @@ const createTeacher = async (req, res) => {
     const normalizedEmail = email.trim().toLowerCase();
 
     const existingUser = await User.findOne({
+      schoolId,
       email: normalizedEmail
     });
 
     if (existingUser) {
       return res.status(409).json({
         success: false,
-        message: "Email already registered"
+        message: "Email already registered in this school"
       });
     }
 
@@ -124,6 +141,7 @@ const createTeacher = async (req, res) => {
     );
 
     const teacher = await User.create({
+      schoolId,
       name: name.trim(),
       email: normalizedEmail,
       password: hashedPassword,
@@ -131,21 +149,29 @@ const createTeacher = async (req, res) => {
       isActive: true
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       message: "Teacher created successfully",
       data: {
         id: teacher._id,
         name: teacher.name,
         email: teacher.email,
-        role: teacher.role
+        role: teacher.role,
+        schoolId: teacher.schoolId
       }
     });
 
   } catch (error) {
-    console.error("Create Teacher Error:", error.message);
+    console.error("Create Teacher Error:", error);
 
-    res.status(500).json({
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Teacher already exists in this school"
+      });
+    }
+
+    return res.status(500).json({
       success: false,
       message: "Unable to create teacher"
     });
@@ -155,8 +181,15 @@ const createTeacher = async (req, res) => {
 const loginStudent = async (req, res) => {
   try {
     const { mobile, password } = req.body;
+    const schoolId = req.schoolId;
 
-    // Validate input
+    if (!schoolId) {
+      return res.status(400).json({
+        success: false,
+        message: "School identification required"
+      });
+    }
+
     if (!mobile || !password) {
       return res.status(400).json({
         success: false,
@@ -180,8 +213,8 @@ const loginStudent = async (req, res) => {
       });
     }
 
-    // Find active Student
     const student = await User.findOne({
+      schoolId,
       mobile: cleanMobile,
       role: "student",
       isActive: true
@@ -194,7 +227,6 @@ const loginStudent = async (req, res) => {
       });
     }
 
-    // Verify password
     const isMatch = await bcrypt.compare(
       String(password),
       student.password
@@ -207,11 +239,11 @@ const loginStudent = async (req, res) => {
       });
     }
 
-    // Generate JWT
     const token = jwt.sign(
       {
         userId: student._id.toString(),
-        role: student.role
+        role: student.role,
+        schoolId: student.schoolId.toString()
       },
       process.env.JWT_SECRET,
       { expiresIn: "1d" }
@@ -227,7 +259,9 @@ const loginStudent = async (req, res) => {
         admissionNumber: student.admissionNumber,
         mobile: student.mobile,
         role: student.role,
+        schoolId: student.schoolId,
         classId: student.classId,
+        sectionId: student.sectionId,
         streamId: student.streamId
       }
     });
@@ -242,10 +276,8 @@ const loginStudent = async (req, res) => {
   }
 };
 
-
 module.exports = {
   loginTeacher,
   createTeacher,
   loginStudent
 };
-
