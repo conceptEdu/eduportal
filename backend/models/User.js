@@ -1,7 +1,15 @@
+
 const mongoose = require("mongoose");
 
 const userSchema = new mongoose.Schema(
   {
+    // School identification
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "School",
+      required: true
+    },
+
     name: {
       type: String,
       required: true,
@@ -22,9 +30,7 @@ const userSchema = new mongoose.Schema(
     admissionNumber: {
       type: String,
       trim: true,
-      uppercase: true,
-      sparse: true,
-      unique: true
+      uppercase: true
     },
 
     mobile: {
@@ -53,11 +59,12 @@ const userSchema = new mongoose.Schema(
       ref: "Class",
       default: null
     },
+
     sectionId: {
-  type: mongoose.Schema.Types.ObjectId,
-  ref: "Section",
-  default: null
-   },
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Section",
+      default: null
+    },
 
     streamId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -75,9 +82,20 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-// Email: Unique only when email is a string
+// Admission Number unique within each school
 userSchema.index(
-  { email: 1 },
+  { schoolId: 1, admissionNumber: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      admissionNumber: { $type: "string" }
+    }
+  }
+);
+
+// Email unique within each school
+userSchema.index(
+  { schoolId: 1, email: 1 },
   {
     unique: true,
     partialFilterExpression: {
@@ -86,9 +104,9 @@ userSchema.index(
   }
 );
 
-// Mobile: Unique only when mobile is a string
+// Mobile unique within each school
 userSchema.index(
-  { mobile: 1 },
+  { schoolId: 1, mobile: 1 },
   {
     unique: true,
     partialFilterExpression: {
@@ -97,8 +115,9 @@ userSchema.index(
   }
 );
 
-// Student, Teacher and Admin search index
+// School-wise student and teacher search
 userSchema.index({
+  schoolId: 1,
   role: 1,
   classId: 1,
   streamId: 1
