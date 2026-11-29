@@ -115,9 +115,18 @@ app.use((req, res) => {
 app.use((err, req, res, next) => {
   console.error("Application Error:", err);
 
-  res.status(err.status || 500).json({
+  if (res.headersSent) {
+    return next(err);
+  }
+
+  const statusCode = err.status || 500;
+
+  res.status(statusCode).json({
     success: false,
-    message: err.message || "Internal Server Error"
+    message:
+      statusCode >= 500 && process.env.NODE_ENV === "production"
+        ? "Internal Server Error"
+        : err.message || "Internal Server Error"
   });
 });
 
