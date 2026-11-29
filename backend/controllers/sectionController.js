@@ -1,6 +1,19 @@
 
+const mongoose = require("mongoose");
 const Section = require("../models/Section");
 const Class = require("../models/Class");
+
+// =====================================
+// SCHOOL VALIDATION
+// =====================================
+
+const getSchoolId = (req) => {
+  if (!req.schoolId) {
+    throw new Error("School identification is required");
+  }
+
+  return req.schoolId;
+};
 
 // =====================================
 // 1. CREATE SECTION
@@ -8,12 +21,20 @@ const Class = require("../models/Class");
 
 const createSection = async (req, res) => {
   try {
+    const schoolId = getSchoolId(req);
     const { name, classId } = req.body;
 
     if (!name || !classId) {
       return res.status(400).json({
         success: false,
         message: "Section name and Class are required"
+      });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(classId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Class ID"
       });
     }
 
@@ -28,21 +49,25 @@ const createSection = async (req, res) => {
       });
     }
 
+    // Verify class belongs to current school
     const selectedClass = await Class.findOne({
       _id: classId,
+      schoolId,
       isActive: true
     });
 
     if (!selectedClass) {
       return res.status(404).json({
         success: false,
-        message: "Active class not found"
+        message: "Active class not found in this school"
       });
     }
 
+    // Check duplicate within current school
     const existing = await Section.findOne({
+      schoolId,
       name: normalizedName,
-      classId
+      classId: selectedClass._id
     });
 
     if (existing) {
@@ -52,9 +77,11 @@ const createSection = async (req, res) => {
       });
     }
 
+    // Create school-specific section
     const section = await Section.create({
+      schoolId,
       name: normalizedName,
-      classId,
+      classId: selectedClass._id,
       isActive: true
     });
 
@@ -67,15 +94,19 @@ const createSection = async (req, res) => {
   } catch (error) {
     console.error("Create Section Error:", error);
 
-    return res.status(error.code === 11000 ? 409 : 500).json({
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Section already exists in this school"
+      });
+    }
+
+    return res.status(500).json({
       success: false,
-      message: error.code === 11000
-        ? "Section already exists"
-        : "Unable to create section"
+      message: "Unable to create section"
     });
   }
 };
-
 
 // =====================================
 // 2. GET SECTIONS
@@ -83,21 +114,43 @@ const createSection = async (req, res) => {
 
 const getSections = async (req, res) => {
   try {
-    const filter = { isActive: true };
+    const schoolId = getSchoolId(req);
+
+    const filter = {
+      schoolId,
+      isActive: true
+    };
 
     if (req.query.classId) {
+      if (!mongoose.Types.ObjectId.isValid(req.query.classId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid Class ID"
+        });
+      }
+
       filter.classId = req.query.classId;
     }
 
     const sections = await Section.find(filter)
-      .populate("classId", "name classNumber")
+      .populate({
+        path: "classId",
+        select: "name classNumber",
+        match: { schoolId }
+      })
       .sort({ name: 1 })
       .lean();
 
+    // Exclude sections whose referenced class does not belong
+    // to the current school
+    const filteredSections = sections.filter(
+      (section) => section.classId !== null
+    );
+
     return res.status(200).json({
       success: true,
-      count: sections.length,
-      data: sections
+      count: filteredSections.length,
+      data: filteredSections
     });
 
   } catch (error) {
@@ -110,23 +163,42 @@ const getSections = async (req, res) => {
   }
 };
 
-
 // =====================================
 // 3. DEACTIVATE SECTION
 // =====================================
 
 const deactivateSection = async (req, res) => {
   try {
-    const section = await Section.findByIdAndUpdate(
-      req.params.id,
-      { isActive: false },
-      { new: true, runValidators: true }
+    const schoolId = getSchoolId(req);
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Section ID"
+      });
+    }
+
+    // Update only section belonging to current school
+    const section = await Section.findOneAndUpdate(
+      {
+        _id: id,
+        schoolId,
+        isActive: true
+      },
+      {
+        $set: { isActive: false }
+      },
+      {
+        new: true,
+        runValidators: true
+      }
     );
 
     if (!section) {
       return res.status(404).json({
         success: false,
-        message: "Section not found"
+        message: "Section not found in this school"
       });
     }
 
@@ -145,7 +217,6 @@ const deactivateSection = async (req, res) => {
     });
   }
 };
-
 
 module.exports = {
   createSection,
