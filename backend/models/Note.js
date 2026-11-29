@@ -1,7 +1,15 @@
+
 const mongoose = require("mongoose");
 
 const noteSchema = new mongoose.Schema(
   {
+    // School identification
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "School",
+      required: true
+    },
+
     title: {
       type: String,
       required: true,
@@ -39,7 +47,18 @@ const noteSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-noteSchema.index({ chapterId: 1, isPublished: 1 });
-noteSchema.index({ createdBy: 1, createdAt: -1 });
+// School-wise Notes listing
+noteSchema.index({
+  schoolId: 1,
+  chapterId: 1,
+  isPublished: 1
+});
+
+// School-wise teacher Notes management
+noteSchema.index({
+  schoolId: 1,
+  createdBy: 1,
+  createdAt: -1
+});
 
 module.exports = mongoose.model("Note", noteSchema);
