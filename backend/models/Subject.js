@@ -1,7 +1,15 @@
+
 const mongoose = require("mongoose");
 
 const subjectSchema = new mongoose.Schema(
   {
+    // School identification
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "School",
+      required: true
+    },
+
     key: {
       type: String,
       trim: true,
@@ -44,9 +52,18 @@ const subjectSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Subject name unique within the same school, class and stream
 subjectSchema.index(
-  { name: 1, classId: 1, streamId: 1 },
+  { schoolId: 1, name: 1, classId: 1, streamId: 1 },
   { unique: true }
 );
+
+// School-wise subject search
+subjectSchema.index({
+  schoolId: 1,
+  classId: 1,
+  streamId: 1,
+  isActive: 1
+});
 
 module.exports = mongoose.model("Subject", subjectSchema);
