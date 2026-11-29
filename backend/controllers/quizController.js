@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 const Question = require("../models/Question");
 const Chapter = require("../models/Chapter");
@@ -5,8 +6,18 @@ const Chapter = require("../models/Chapter");
 // GET /api/quiz/:chapterId
 const getQuiz = async (req, res) => {
   try {
+    const schoolId = req.schoolId;
     const { chapterId } = req.params;
 
+    // Validate School
+    if (!schoolId) {
+      return res.status(400).json({
+        success: false,
+        message: "School ID is missing"
+      });
+    }
+
+    // Validate Chapter ID
     if (!mongoose.isValidObjectId(chapterId)) {
       return res.status(400).json({
         success: false,
@@ -14,8 +25,10 @@ const getQuiz = async (req, res) => {
       });
     }
 
+    // Verify Chapter belongs to current school
     const chapter = await Chapter.findOne({
       _id: chapterId,
+      schoolId,
       isActive: true
     });
 
@@ -26,24 +39,27 @@ const getQuiz = async (req, res) => {
       });
     }
 
+    // Fetch only this school's published questions
     const questions = await Question.find({
+      schoolId,
       chapterId,
       isPublished: true
     })
-      .select("question options  difficulty")
+      .select("question options difficulty")
       .lean();
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       count: questions.length,
       data: questions
     });
 
   } catch (error) {
-    res.status(500).json({
+    console.error("Get Quiz Error:", error.message);
+
+    return res.status(500).json({
       success: false,
-      message: "Quiz प्राप्त नहीं हो सका",
-      error: error.message
+      message: "Quiz प्राप्त नहीं हो सका"
     });
   }
 };
