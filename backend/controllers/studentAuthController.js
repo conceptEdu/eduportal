@@ -19,6 +19,110 @@ const getSchoolId = (req) => {
 };
 
 // ========================================
+// FIND ADMISSION WITH EXPIRED LOCK RESET
+// ========================================
+
+const findAdmission = async (schoolId, admissionNumber) => {
+  let admission = await StudentAdmission.findOne({
+    schoolId,
+    admissionNumber
+  }).select("+registrationPinHash");
+
+  if (!admission) {
+    return null;
+  }
+
+  const now = new Date();
+
+  // Reset failed attempts after 24-hour lock expires
+  if (
+    admission.lockedUntil &&
+    admission.lockedUntil <= now &&
+    !admission.isClaimed
+  ) {
+    await StudentAdmission.updateOne(
+      {
+        _id: admission._id,
+        schoolId,
+        isClaimed: false,
+        lockedUntil: {
+          $ne: null,
+          $lte: now
+        }
+      },
+      {
+        $set: {
+          failedAttempts: 0,
+          lockedUntil: null
+        }
+      }
+    );
+
+    // Fetch fresh admission data
+    admission = await StudentAdmission.findOne({
+      _id: admission._id,
+      schoolId
+    }).select("+registrationPinHash");
+  }
+
+  return admission;
+};
+
+// ========================================
+// ATOMIC FAILED PIN ATTEMPT
+// ========================================
+
+const recordFailedPinAttempt = async (
+  admissionId,
+  schoolId
+) => {
+  const now = new Date();
+
+  const lockExpiry = new Date(
+    now.getTime() + 24 * 60 * 60 * 1000
+  );
+
+  return StudentAdmission.findOneAndUpdate(
+    {
+      _id: admissionId,
+      schoolId,
+      isActive: true,
+      isClaimed: false,
+      pinExpiresAt: { $gt: now },
+      failedAttempts: { $lt: 5 },
+      $or: [
+        { lockedUntil: null },
+        { lockedUntil: { $lte: now } }
+      ]
+    },
+    [
+      {
+        $set: {
+          failedAttempts: {
+            $add: [
+              { $ifNull: ["$failedAttempts", 0] },
+              1
+            ]
+          }
+        }
+      },
+      {
+        $set: {
+          lockedUntil: {
+            $cond: [
+              { $gte: ["$failedAttempts", 5] },
+              lockExpiry,
+              "$lockedUntil"
+            ]
+          }
+        }
+      }
+    ],
+    { new: true }
+  );
+};
+
+// ========================================
 // 1. VERIFY ADMISSION NUMBER AND PIN
 // ========================================
 
@@ -52,11 +156,17 @@ const verifyStudentAdmission = async (req, res) => {
       });
     }
 
-    // School-wise admission search
-    const admission = await StudentAdmission.findOne({
+    if (!/^[0-9]{6}$/.test(String(registrationPIN))) {
+      return res.status(400).json({
+        success: false,
+        message: "Registration PIN must contain 6 digits"
+      });
+    }
+
+    let admission = await findAdmission(
       schoolId,
-      admissionNumber: cleanAdmissionNumber
-    }).select("+registrationPinHash");
+      cleanAdmissionNumber
+    );
 
     if (!admission || !admission.isActive) {
       return res.status(404).json({
@@ -72,14 +182,23 @@ const verifyStudentAdmission = async (req, res) => {
       });
     }
 
-    if (admission.lockedUntil && admission.lockedUntil > new Date()) {
+    const now = new Date();
+
+    if (admission.lockedUntil && admission.lockedUntil > now) {
       return res.status(423).json({
         success: false,
         message: "Too many failed attempts. Try again later."
       });
     }
 
-    if (admission.pinExpiresAt < new Date()) {
+    if (admission.failedAttempts >= 5) {
+      return res.status(423).json({
+        success: false,
+        message: "Registration is locked"
+      });
+    }
+
+    if (admission.pinExpiresAt <= now) {
       return res.status(400).json({
         success: false,
         message: "Registration PIN has expired"
@@ -92,17 +211,19 @@ const verifyStudentAdmission = async (req, res) => {
     );
 
     if (!isPinCorrect) {
-      const failedAttempts = admission.failedAttempts + 1;
+      const updatedAdmission = await recordFailedPinAttempt(
+        admission._id,
+        schoolId
+      );
 
-      admission.failedAttempts = failedAttempts;
-
-      if (failedAttempts >= 5) {
-        admission.lockedUntil = new Date(
-          Date.now() + 24 * 60 * 60 * 1000
-        );
+      if (!updatedAdmission) {
+        return res.status(423).json({
+          success: false,
+          message: "Registration is locked or unavailable"
+        });
       }
 
-      await admission.save();
+      const failedAttempts = updatedAdmission.failedAttempts;
 
       return res.status(400).json({
         success: false,
@@ -110,11 +231,35 @@ const verifyStudentAdmission = async (req, res) => {
           failedAttempts >= 5
             ? "Too many incorrect PIN attempts. Locked for 24 hours."
             : "Incorrect Registration PIN",
-        remainingAttempts: Math.max(0, 5 - failedAttempts)
+        remainingAttempts: Math.max(
+          0,
+          5 - failedAttempts
+        )
       });
     }
 
-    // Check mobile within the same school
+    // Recheck admission after PIN verification
+    const currentAdmission = await StudentAdmission.findOne({
+      _id: admission._id,
+      schoolId,
+      isActive: true,
+      isClaimed: false,
+      failedAttempts: { $lt: 5 },
+      pinExpiresAt: { $gt: new Date() },
+      $or: [
+        { lockedUntil: null },
+        { lockedUntil: { $lte: new Date() } }
+      ]
+    });
+
+    if (!currentAdmission) {
+      return res.status(409).json({
+        success: false,
+        message: "Admission is no longer available for registration"
+      });
+    }
+
+    // Check mobile within same school
     const existingMobile = await User.findOne({
       schoolId,
       mobile: cleanMobile
@@ -131,11 +276,11 @@ const verifyStudentAdmission = async (req, res) => {
       success: true,
       message: "Admission verified. You can proceed with OTP verification.",
       student: {
-        name: admission.studentName,
-        admissionNumber: admission.admissionNumber,
-        classId: admission.classId,
-        sectionId: admission.sectionId,
-        streamId: admission.streamId
+        name: currentAdmission.studentName,
+        admissionNumber: currentAdmission.admissionNumber,
+        classId: currentAdmission.classId,
+        sectionId: currentAdmission.sectionId,
+        streamId: currentAdmission.streamId
       }
     });
 
@@ -148,7 +293,6 @@ const verifyStudentAdmission = async (req, res) => {
     });
   }
 };
-
 
 // ========================================
 // 2. REGISTER STUDENT AFTER FIREBASE OTP
@@ -195,6 +339,13 @@ const registerStudent = async (req, res) => {
       });
     }
 
+    if (!/^[0-9]{6}$/.test(String(registrationPIN))) {
+      return res.status(400).json({
+        success: false,
+        message: "Registration PIN must contain 6 digits"
+      });
+    }
+
     if (String(password).length < 8) {
       return res.status(400).json({
         success: false,
@@ -202,10 +353,16 @@ const registerStudent = async (req, res) => {
       });
     }
 
-    // Verify Firebase ID Token
+    if (!process.env.JWT_SECRET) {
+      throw new Error("JWT_SECRET is not configured");
+    }
+
+    // Firebase OTP verification
     const { auth } = require("../config/firebaseAdmin");
 
-    const decodedToken = await auth.verifyIdToken(firebaseIdToken);
+    const decodedToken = await auth.verifyIdToken(
+      firebaseIdToken
+    );
 
     if (!decodedToken.phone_number) {
       return res.status(401).json({
@@ -214,7 +371,10 @@ const registerStudent = async (req, res) => {
       });
     }
 
-    const verifiedMobile = decodedToken.phone_number.replace(/\D/g, "");
+    const verifiedMobile = decodedToken.phone_number.replace(
+      /\D/g,
+      ""
+    );
 
     if (verifiedMobile.slice(-10) !== cleanMobile) {
       return res.status(401).json({
@@ -224,10 +384,10 @@ const registerStudent = async (req, res) => {
     }
 
     // School-wise admission search
-    const admission = await StudentAdmission.findOne({
+    const admission = await findAdmission(
       schoolId,
-      admissionNumber: cleanAdmissionNumber
-    }).select("+registrationPinHash");
+      cleanAdmissionNumber
+    );
 
     if (!admission || !admission.isActive || admission.isClaimed) {
       return res.status(400).json({
@@ -236,17 +396,26 @@ const registerStudent = async (req, res) => {
       });
     }
 
-    if (admission.pinExpiresAt < new Date()) {
-      return res.status(400).json({
-        success: false,
-        message: "Registration PIN has expired"
-      });
-    }
+    const now = new Date();
 
-    if (admission.lockedUntil && admission.lockedUntil > new Date()) {
+    if (admission.lockedUntil && admission.lockedUntil > now) {
       return res.status(423).json({
         success: false,
         message: "Registration is temporarily locked"
+      });
+    }
+
+    if (admission.failedAttempts >= 5) {
+      return res.status(423).json({
+        success: false,
+        message: "Registration is locked due to failed PIN attempts"
+      });
+    }
+
+    if (admission.pinExpiresAt <= now) {
+      return res.status(400).json({
+        success: false,
+        message: "Registration PIN has expired"
       });
     }
 
@@ -256,30 +425,34 @@ const registerStudent = async (req, res) => {
     );
 
     if (!isPinCorrect) {
-      admission.failedAttempts += 1;
+      const updatedAdmission = await recordFailedPinAttempt(
+        admission._id,
+        schoolId
+      );
 
-      if (admission.failedAttempts >= 5) {
-        admission.lockedUntil = new Date(
-          Date.now() + 24 * 60 * 60 * 1000
-        );
+      if (!updatedAdmission) {
+        return res.status(423).json({
+          success: false,
+          message: "Registration is locked or unavailable"
+        });
       }
 
-      await admission.save();
+      const failedAttempts = updatedAdmission.failedAttempts;
 
       return res.status(400).json({
         success: false,
         message:
-          admission.failedAttempts >= 5
+          failedAttempts >= 5
             ? "Too many incorrect PIN attempts. Locked for 24 hours."
             : "Incorrect Registration PIN",
         remainingAttempts: Math.max(
           0,
-          5 - admission.failedAttempts
+          5 - failedAttempts
         )
       });
     }
 
-    // Check duplicate account within this school
+    // Check duplicate User within same school
     const existingUser = await User.findOne({
       schoolId,
       $or: [
@@ -295,11 +468,6 @@ const registerStudent = async (req, res) => {
       });
     }
 
-    if (!process.env.JWT_SECRET) {
-      throw new Error("JWT_SECRET is not configured");
-    }
-
-    // Create user ID before claiming admission
     const userId = new mongoose.Types.ObjectId();
 
     const hashedPassword = await bcrypt.hash(
@@ -307,13 +475,15 @@ const registerStudent = async (req, res) => {
       12
     );
 
-    // Atomically reserve admission within this school
+    // Atomically reserve admission.
+    // Only one registration request can claim it.
     reservedAdmission = await StudentAdmission.findOneAndUpdate(
       {
         _id: admission._id,
         schoolId,
         isActive: true,
         isClaimed: false,
+        failedAttempts: { $lt: 5 },
         pinExpiresAt: { $gt: new Date() },
         $or: [
           { lockedUntil: null },
@@ -338,18 +508,18 @@ const registerStudent = async (req, res) => {
       });
     }
 
-    // Create school-specific student account
+    // Create school-specific student
     const student = new User({
       _id: userId,
       schoolId,
-      name: admission.studentName,
-      admissionNumber: admission.admissionNumber,
+      name: reservedAdmission.studentName,
+      admissionNumber: reservedAdmission.admissionNumber,
       mobile: cleanMobile,
       password: hashedPassword,
       role: "student",
-      classId: admission.classId,
-      sectionId: admission.sectionId,
-      streamId: admission.streamId,
+      classId: reservedAdmission.classId,
+      sectionId: reservedAdmission.sectionId,
+      streamId: reservedAdmission.streamId,
       isActive: true
     });
 
@@ -360,9 +530,9 @@ const registerStudent = async (req, res) => {
     // JWT includes schoolId
     const token = jwt.sign(
       {
-        userId: student._id,
+        userId: student._id.toString(),
         role: student.role,
-        schoolId: student.schoolId
+        schoolId: student.schoolId.toString()
       },
       process.env.JWT_SECRET,
       { expiresIn: "1d" }
@@ -388,13 +558,14 @@ const registerStudent = async (req, res) => {
   } catch (error) {
     console.error("Student registration error:", error);
 
-    // Rollback only within the same school
+    // Rollback only this request's reservation
     if (reservedAdmission && !createdUserId) {
       try {
         await StudentAdmission.updateOne(
           {
             _id: reservedAdmission._id,
             schoolId: req.schoolId,
+            isClaimed: true,
             claimedBy: reservedAdmission.claimedBy
           },
           {
@@ -406,7 +577,10 @@ const registerStudent = async (req, res) => {
         );
 
       } catch (rollbackError) {
-        console.error("Admission rollback error:", rollbackError);
+        console.error(
+          "Admission rollback error:",
+          rollbackError
+        );
       }
     }
 
@@ -423,7 +597,6 @@ const registerStudent = async (req, res) => {
     });
   }
 };
-
 
 module.exports = {
   verifyStudentAdmission,
