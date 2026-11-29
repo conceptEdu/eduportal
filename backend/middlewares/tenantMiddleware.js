@@ -1,33 +1,52 @@
 
 const School = require("../models/School");
 
+const ALLOWED_DOMAINS = [
+  "knhs.portalssp.in",
+  "phskandsar.portalssp.in"
+];
+
 const tenantMiddleware = async (req, res, next) => {
   try {
-    // Browser se frontend ka origin lena
     const origin = req.get("origin");
 
     if (!origin) {
       return res.status(400).json({
         success: false,
-        message: "School domain could not be identified."
+        message: "School origin is required."
       });
     }
 
-    // Origin se hostname nikalna
     let hostname;
 
     try {
-      hostname = new URL(origin).hostname
-        .toLowerCase()
-        .replace(/^www\./, "");
-    } catch (error) {
+      const url = new URL(origin);
+
+      if (
+        process.env.NODE_ENV === "production" &&
+        url.protocol !== "https:"
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "HTTPS origin is required."
+        });
+      }
+
+      hostname = url.hostname.toLowerCase();
+    } catch {
       return res.status(400).json({
         success: false,
-        message: "Invalid origin."
+        message: "Invalid school origin."
       });
     }
 
-    // MongoDB mein school khojna
+    if (!ALLOWED_DOMAINS.includes(hostname)) {
+      return res.status(403).json({
+        success: false,
+        message: "Unauthorized school domain."
+      });
+    }
+
     const school = await School.findOne({
       domain: hostname,
       isActive: true
@@ -40,12 +59,10 @@ const tenantMiddleware = async (req, res, next) => {
       });
     }
 
-    // School information request mein attach karna
     req.school = school;
     req.schoolId = school._id;
 
     next();
-
   } catch (error) {
     console.error("Tenant Middleware Error:", error);
 
