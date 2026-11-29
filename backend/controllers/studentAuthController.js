@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
@@ -6,12 +7,30 @@ const User = require("../models/User");
 const StudentAdmission = require("../models/StudentAdmission");
 
 // ========================================
+// SCHOOL VALIDATION
+// ========================================
+
+const getSchoolId = (req) => {
+  if (!req.schoolId) {
+    throw new Error("School identification is required");
+  }
+
+  return req.schoolId;
+};
+
+// ========================================
 // 1. VERIFY ADMISSION NUMBER AND PIN
 // ========================================
 
 const verifyStudentAdmission = async (req, res) => {
   try {
-    const { admissionNumber, registrationPIN, mobile } = req.body;
+    const schoolId = getSchoolId(req);
+
+    const {
+      admissionNumber,
+      registrationPIN,
+      mobile
+    } = req.body;
 
     if (!admissionNumber || !registrationPIN || !mobile) {
       return res.status(400).json({
@@ -20,8 +39,11 @@ const verifyStudentAdmission = async (req, res) => {
       });
     }
 
-    const cleanAdmissionNumber = admissionNumber.trim().toUpperCase();
-    const cleanMobile = mobile.replace(/\D/g, "");
+    const cleanAdmissionNumber = String(admissionNumber)
+      .trim()
+      .toUpperCase();
+
+    const cleanMobile = String(mobile).replace(/\D/g, "");
 
     if (!/^[0-9]{10}$/.test(cleanMobile)) {
       return res.status(400).json({
@@ -30,7 +52,9 @@ const verifyStudentAdmission = async (req, res) => {
       });
     }
 
+    // School-wise admission search
     const admission = await StudentAdmission.findOne({
+      schoolId,
       admissionNumber: cleanAdmissionNumber
     }).select("+registrationPinHash");
 
@@ -90,8 +114,9 @@ const verifyStudentAdmission = async (req, res) => {
       });
     }
 
-    // Check whether mobile is already registered
+    // Check mobile within the same school
     const existingMobile = await User.findOne({
+      schoolId,
       mobile: cleanMobile
     });
 
@@ -109,6 +134,7 @@ const verifyStudentAdmission = async (req, res) => {
         name: admission.studentName,
         admissionNumber: admission.admissionNumber,
         classId: admission.classId,
+        sectionId: admission.sectionId,
         streamId: admission.streamId
       }
     });
@@ -133,6 +159,8 @@ const registerStudent = async (req, res) => {
   let createdUserId = null;
 
   try {
+    const schoolId = getSchoolId(req);
+
     const {
       admissionNumber,
       registrationPIN,
@@ -154,8 +182,11 @@ const registerStudent = async (req, res) => {
       });
     }
 
-    const cleanAdmissionNumber = admissionNumber.trim().toUpperCase();
-    const cleanMobile = mobile.replace(/\D/g, "");
+    const cleanAdmissionNumber = String(admissionNumber)
+      .trim()
+      .toUpperCase();
+
+    const cleanMobile = String(mobile).replace(/\D/g, "");
 
     if (!/^[0-9]{10}$/.test(cleanMobile)) {
       return res.status(400).json({
@@ -171,10 +202,10 @@ const registerStudent = async (req, res) => {
       });
     }
 
-    // Verify Firebase ID Token on backend
+    // Verify Firebase ID Token
     const { auth } = require("../config/firebaseAdmin");
-const decodedToken = await auth.verifyIdToken(firebaseIdToken);
 
+    const decodedToken = await auth.verifyIdToken(firebaseIdToken);
 
     if (!decodedToken.phone_number) {
       return res.status(401).json({
@@ -192,8 +223,9 @@ const decodedToken = await auth.verifyIdToken(firebaseIdToken);
       });
     }
 
-    // Find admission record
+    // School-wise admission search
     const admission = await StudentAdmission.findOne({
+      schoolId,
       admissionNumber: cleanAdmissionNumber
     }).select("+registrationPinHash");
 
@@ -236,12 +268,20 @@ const decodedToken = await auth.verifyIdToken(firebaseIdToken);
 
       return res.status(400).json({
         success: false,
-        message: "Incorrect Registration PIN"
+        message:
+          admission.failedAttempts >= 5
+            ? "Too many incorrect PIN attempts. Locked for 24 hours."
+            : "Incorrect Registration PIN",
+        remainingAttempts: Math.max(
+          0,
+          5 - admission.failedAttempts
+        )
       });
     }
 
-    // Check existing account
+    // Check duplicate account within this school
     const existingUser = await User.findOne({
+      schoolId,
       $or: [
         { admissionNumber: cleanAdmissionNumber },
         { mobile: cleanMobile }
@@ -255,6 +295,10 @@ const decodedToken = await auth.verifyIdToken(firebaseIdToken);
       });
     }
 
+    if (!process.env.JWT_SECRET) {
+      throw new Error("JWT_SECRET is not configured");
+    }
+
     // Create user ID before claiming admission
     const userId = new mongoose.Types.ObjectId();
 
@@ -263,10 +307,11 @@ const decodedToken = await auth.verifyIdToken(firebaseIdToken);
       12
     );
 
-    // Atomically reserve admission
+    // Atomically reserve admission within this school
     reservedAdmission = await StudentAdmission.findOneAndUpdate(
       {
         _id: admission._id,
+        schoolId,
         isActive: true,
         isClaimed: false,
         pinExpiresAt: { $gt: new Date() },
@@ -293,9 +338,10 @@ const decodedToken = await auth.verifyIdToken(firebaseIdToken);
       });
     }
 
-    // Create student account
+    // Create school-specific student account
     const student = new User({
       _id: userId,
+      schoolId,
       name: admission.studentName,
       admissionNumber: admission.admissionNumber,
       mobile: cleanMobile,
@@ -311,10 +357,12 @@ const decodedToken = await auth.verifyIdToken(firebaseIdToken);
 
     createdUserId = student._id;
 
+    // JWT includes schoolId
     const token = jwt.sign(
       {
         userId: student._id,
-        role: student.role
+        role: student.role,
+        schoolId: student.schoolId
       },
       process.env.JWT_SECRET,
       { expiresIn: "1d" }
@@ -330,6 +378,7 @@ const decodedToken = await auth.verifyIdToken(firebaseIdToken);
         admissionNumber: student.admissionNumber,
         mobile: student.mobile,
         role: student.role,
+        schoolId: student.schoolId,
         classId: student.classId,
         sectionId: student.sectionId,
         streamId: student.streamId
@@ -339,12 +388,13 @@ const decodedToken = await auth.verifyIdToken(firebaseIdToken);
   } catch (error) {
     console.error("Student registration error:", error);
 
-    // Rollback if account creation failed after admission reservation
+    // Rollback only within the same school
     if (reservedAdmission && !createdUserId) {
       try {
         await StudentAdmission.updateOne(
           {
             _id: reservedAdmission._id,
+            schoolId: req.schoolId,
             claimedBy: reservedAdmission.claimedBy
           },
           {
@@ -354,6 +404,7 @@ const decodedToken = await auth.verifyIdToken(firebaseIdToken);
             }
           }
         );
+
       } catch (rollbackError) {
         console.error("Admission rollback error:", rollbackError);
       }
@@ -362,7 +413,7 @@ const decodedToken = await auth.verifyIdToken(firebaseIdToken);
     if (error.code === 11000) {
       return res.status(409).json({
         success: false,
-        message: "Admission Number, Email or Mobile Number already exists"
+        message: "Admission Number or Mobile Number already exists"
       });
     }
 
