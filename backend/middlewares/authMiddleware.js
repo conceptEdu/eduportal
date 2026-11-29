@@ -1,9 +1,11 @@
 
 const jwt = require("jsonwebtoken");
+const mongoose = require("mongoose");
+const User = require("../models/User");
 
-const protect = (req, res, next) => {
+const protect = async (req, res, next) => {
   try {
-    // 1. Check School identification
+    // 1. School identification
     if (!req.schoolId) {
       return res.status(400).json({
         success: false,
@@ -11,7 +13,7 @@ const protect = (req, res, next) => {
       });
     }
 
-    // 2. Check JWT Secret
+    // 2. JWT Secret
     if (!process.env.JWT_SECRET) {
       console.error("JWT_SECRET is not configured");
 
@@ -21,7 +23,7 @@ const protect = (req, res, next) => {
       });
     }
 
-    // 3. Check Authorization Header
+    // 3. Authorization Header
     const authHeader = req.headers.authorization;
 
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -47,7 +49,7 @@ const protect = (req, res, next) => {
       process.env.JWT_SECRET
     );
 
-    // 6. Check required JWT fields
+    // 6. Validate JWT fields
     if (
       !decoded.userId ||
       !decoded.role ||
@@ -59,7 +61,18 @@ const protect = (req, res, next) => {
       });
     }
 
-    // 7. Cross-School Access Protection
+    // 7. Validate MongoDB ObjectIds
+    if (
+      !mongoose.Types.ObjectId.isValid(decoded.userId) ||
+      !mongoose.Types.ObjectId.isValid(decoded.schoolId)
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid token identifiers"
+      });
+    }
+
+    // 8. Cross-School Protection
     if (
       String(decoded.schoolId) !== String(req.schoolId)
     ) {
@@ -69,21 +82,53 @@ const protect = (req, res, next) => {
       });
     }
 
-    // 8. Attach authenticated user
-    req.user = {
-      userId: decoded.userId,
+    // 9. Verify current User from Database
+    const user = await User.findOne({
+      _id: decoded.userId,
+      schoolId: req.schoolId,
       role: decoded.role,
-      schoolId: decoded.schoolId
+      isActive: true
+    }).select("_id name email mobile role schoolId");
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: "User not found or account is inactive"
+      });
+    }
+
+    // 10. Attach verified User
+    req.user = {
+      userId: user._id.toString(),
+      name: user.name,
+      email: user.email,
+      mobile: user.mobile,
+      role: user.role,
+      schoolId: user.schoolId.toString()
     };
 
     next();
 
   } catch (error) {
-    console.error("Authentication Error:", error.message);
+    if (error.name === "TokenExpiredError") {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication token has expired"
+      });
+    }
 
-    return res.status(401).json({
+    if (error.name === "JsonWebTokenError") {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid authentication token"
+      });
+    }
+
+    console.error("Authentication Error:", error);
+
+    return res.status(500).json({
       success: false,
-      message: "Invalid or expired token"
+      message: "Authentication server error"
     });
   }
 };
