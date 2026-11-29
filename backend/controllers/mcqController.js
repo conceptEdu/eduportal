@@ -1,13 +1,16 @@
- const mongoose = require("mongoose");
+
+const mongoose = require("mongoose");
 const MCQ = require("../models/MCQ");
+const Chapter = require("../models/Chapter");
 
-// Helper: Validate MongoDB ObjectId
-const isValidId = (id) => {
-  return mongoose.isValidObjectId(id);
-};
+// =====================================
+// HELPERS
+// =====================================
 
-// Helper: Teacher only manages own MCQs.
-// Admin manages all MCQs.
+const isValidId = (id) => mongoose.isValidObjectId(id);
+
+const getSchoolId = (req) => req.schoolId;
+
 const canManageMCQ = (mcq, user) => {
   if (!mcq || !user) return false;
 
@@ -20,14 +23,16 @@ const canManageMCQ = (mcq, user) => {
   );
 };
 
-// Helper: Validate MCQ data
 const validateMCQData = (data, isUpdate = false) => {
   if (!isUpdate) {
     if (!data.chapterId || !isValidId(data.chapterId)) {
       return "Valid Chapter ID is required.";
     }
 
-    if (!data.question || !data.question.trim()) {
+    if (
+      typeof data.question !== "string" ||
+      !data.question.trim()
+    ) {
       return "Question is required.";
     }
 
@@ -63,7 +68,10 @@ const validateMCQData = (data, isUpdate = false) => {
   if (
     isUpdate &&
     data.question !== undefined &&
-    (typeof data.question !== "string" || !data.question.trim())
+    (
+      typeof data.question !== "string" ||
+      !data.question.trim()
+    )
   ) {
     return "Question cannot be empty.";
   }
@@ -113,13 +121,40 @@ const validateMCQData = (data, isUpdate = false) => {
     return "Display order must be a positive integer.";
   }
 
+  if (
+    data.explanation !== undefined &&
+    typeof data.explanation !== "string"
+  ) {
+    return "Explanation must be text.";
+  }
+
   return null;
 };
 
-// 1. Student: Get Published MCQs
+// Verify Chapter belongs to current school
+const verifyChapter = async (chapterId, schoolId) => {
+  return Chapter.findOne({
+    _id: chapterId,
+    schoolId,
+    isActive: true
+  });
+};
+
+// =====================================
+// 1. STUDENT: GET PUBLISHED MCQs
+// =====================================
+
 exports.getPublishedMCQs = async (req, res) => {
   try {
+    const schoolId = getSchoolId(req);
     const { chapterId } = req.params;
+
+    if (!schoolId) {
+      return res.status(400).json({
+        success: false,
+        message: "School ID is missing."
+      });
+    }
 
     if (!isValidId(chapterId)) {
       return res.status(400).json({
@@ -128,7 +163,17 @@ exports.getPublishedMCQs = async (req, res) => {
       });
     }
 
+    const chapter = await verifyChapter(chapterId, schoolId);
+
+    if (!chapter) {
+      return res.status(404).json({
+        success: false,
+        message: "Chapter not found."
+      });
+    }
+
     const mcqs = await MCQ.find({
+      schoolId,
       chapterId,
       isPublished: true
     })
@@ -152,16 +197,40 @@ exports.getPublishedMCQs = async (req, res) => {
   }
 };
 
-// 2. Teacher/Admin: Manage MCQs
+// =====================================
+// 2. TEACHER / ADMIN: MANAGE MCQs
+// =====================================
+
 exports.getManageMCQs = async (req, res) => {
   try {
-    const filter = {};
+    const schoolId = getSchoolId(req);
+
+    if (!schoolId) {
+      return res.status(400).json({
+        success: false,
+        message: "School ID is missing."
+      });
+    }
+
+    const filter = { schoolId };
 
     if (req.query.chapterId) {
       if (!isValidId(req.query.chapterId)) {
         return res.status(400).json({
           success: false,
           message: "Invalid Chapter ID."
+        });
+      }
+
+      const chapter = await verifyChapter(
+        req.query.chapterId,
+        schoolId
+      );
+
+      if (!chapter) {
+        return res.status(404).json({
+          success: false,
+          message: "Chapter not found."
         });
       }
 
@@ -173,13 +242,22 @@ exports.getManageMCQs = async (req, res) => {
     }
 
     const mcqs = await MCQ.find(filter)
-      .populate("chapterId", "title")
-      .sort({ createdAt: -1 });
+      .populate({
+        path: "chapterId",
+        select: "title",
+        match: { schoolId }
+      })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const validMCQs = mcqs.filter(
+      mcq => mcq.chapterId
+    );
 
     return res.status(200).json({
       success: true,
-      total: mcqs.length,
-      data: mcqs
+      total: validMCQs.length,
+      data: validMCQs
     });
 
   } catch (error) {
@@ -192,9 +270,21 @@ exports.getManageMCQs = async (req, res) => {
   }
 };
 
-// 3. Create MCQ
+// =====================================
+// 3. CREATE MCQ
+// =====================================
+
 exports.createMCQ = async (req, res) => {
   try {
+    const schoolId = getSchoolId(req);
+
+    if (!schoolId) {
+      return res.status(400).json({
+        success: false,
+        message: "School ID is missing."
+      });
+    }
+
     const errorMessage = validateMCQData(req.body);
 
     if (errorMessage) {
@@ -221,7 +311,17 @@ exports.createMCQ = async (req, res) => {
       displayOrder
     } = req.body;
 
+    const chapter = await verifyChapter(chapterId, schoolId);
+
+    if (!chapter) {
+      return res.status(404).json({
+        success: false,
+        message: "Chapter not found in this school."
+      });
+    }
+
     const mcq = await MCQ.create({
+      schoolId,
       chapterId,
       question: question.trim(),
       options: options.map(option => option.trim()),
@@ -245,15 +345,29 @@ exports.createMCQ = async (req, res) => {
       error.name === "ValidationError" ? 400 : 500
     ).json({
       success: false,
-      message: error.message
+      message:
+        error.name === "ValidationError"
+          ? error.message
+          : "Unable to create MCQ."
     });
   }
 };
 
-// 4. Update MCQ
+// =====================================
+// 4. UPDATE MCQ
+// =====================================
+
 exports.updateMCQ = async (req, res) => {
   try {
+    const schoolId = getSchoolId(req);
     const { mcqId } = req.params;
+
+    if (!schoolId) {
+      return res.status(400).json({
+        success: false,
+        message: "School ID is missing."
+      });
+    }
 
     if (!isValidId(mcqId)) {
       return res.status(400).json({
@@ -262,7 +376,10 @@ exports.updateMCQ = async (req, res) => {
       });
     }
 
-    const mcq = await MCQ.findById(mcqId);
+    const mcq = await MCQ.findOne({
+      _id: mcqId,
+      schoolId
+    });
 
     if (!mcq) {
       return res.status(404).json({
@@ -287,6 +404,21 @@ exports.updateMCQ = async (req, res) => {
       });
     }
 
+    // Verify new Chapter if chapterId is being changed
+    if (req.body.chapterId !== undefined) {
+      const chapter = await verifyChapter(
+        req.body.chapterId,
+        schoolId
+      );
+
+      if (!chapter) {
+        return res.status(404).json({
+          success: false,
+          message: "Chapter not found in this school."
+        });
+      }
+    }
+
     const allowedFields = [
       "chapterId",
       "question",
@@ -299,7 +431,12 @@ exports.updateMCQ = async (req, res) => {
 
     allowedFields.forEach(field => {
       if (req.body[field] !== undefined) {
-        mcq[field] = req.body[field];
+        mcq[field] =
+          field === "question"
+            ? req.body[field].trim()
+            : field === "options"
+              ? req.body[field].map(option => option.trim())
+              : req.body[field];
       }
     });
 
@@ -318,15 +455,29 @@ exports.updateMCQ = async (req, res) => {
       error.name === "ValidationError" ? 400 : 500
     ).json({
       success: false,
-      message: error.message
+      message:
+        error.name === "ValidationError"
+          ? error.message
+          : "Unable to update MCQ."
     });
   }
 };
 
-// 5. Publish / Unpublish MCQ
+// =====================================
+// 5. PUBLISH / UNPUBLISH MCQ
+// =====================================
+
 exports.togglePublishMCQ = async (req, res) => {
   try {
+    const schoolId = getSchoolId(req);
     const { mcqId } = req.params;
+
+    if (!schoolId) {
+      return res.status(400).json({
+        success: false,
+        message: "School ID is missing."
+      });
+    }
 
     if (!isValidId(mcqId)) {
       return res.status(400).json({
@@ -335,7 +486,10 @@ exports.togglePublishMCQ = async (req, res) => {
       });
     }
 
-    const mcq = await MCQ.findById(mcqId);
+    const mcq = await MCQ.findOne({
+      _id: mcqId,
+      schoolId
+    });
 
     if (!mcq) {
       return res.status(404).json({
@@ -368,15 +522,26 @@ exports.togglePublishMCQ = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: error.message
+      message: "Unable to update MCQ publication status."
     });
   }
 };
 
-// 6. Delete MCQ
+// =====================================
+// 6. DELETE MCQ
+// =====================================
+
 exports.deleteMCQ = async (req, res) => {
   try {
+    const schoolId = getSchoolId(req);
     const { mcqId } = req.params;
+
+    if (!schoolId) {
+      return res.status(400).json({
+        success: false,
+        message: "School ID is missing."
+      });
+    }
 
     if (!isValidId(mcqId)) {
       return res.status(400).json({
@@ -385,7 +550,10 @@ exports.deleteMCQ = async (req, res) => {
       });
     }
 
-    const mcq = await MCQ.findById(mcqId);
+    const mcq = await MCQ.findOne({
+      _id: mcqId,
+      schoolId
+    });
 
     if (!mcq) {
       return res.status(404).json({
@@ -413,20 +581,40 @@ exports.deleteMCQ = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: error.message
+      message: "Unable to delete MCQ."
     });
   }
 };
 
-// 7. Student: Submit Quiz
+// =====================================
+// 7. STUDENT: SUBMIT QUIZ
+// =====================================
+
 exports.submitQuiz = async (req, res) => {
   try {
+    const schoolId = getSchoolId(req);
     const { chapterId, answers } = req.body;
+
+    if (!schoolId) {
+      return res.status(400).json({
+        success: false,
+        message: "School ID is missing."
+      });
+    }
 
     if (!chapterId || !isValidId(chapterId)) {
       return res.status(400).json({
         success: false,
         message: "Valid Chapter ID is required."
+      });
+    }
+
+    const chapter = await verifyChapter(chapterId, schoolId);
+
+    if (!chapter) {
+      return res.status(404).json({
+        success: false,
+        message: "Chapter not found."
       });
     }
 
@@ -464,6 +652,7 @@ exports.submitQuiz = async (req, res) => {
     }
 
     const mcqs = await MCQ.find({
+      schoolId,
       _id: { $in: submittedIds },
       chapterId,
       isPublished: true
