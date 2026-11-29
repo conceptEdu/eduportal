@@ -1,3 +1,4 @@
+
 const express = require("express");
 const router = express.Router();
 
@@ -14,11 +15,20 @@ const {
 const { protect } = require("../middlewares/authMiddleware");
 const { authorize } = require("../middlewares/roleMiddleware");
 
-// Student: Published MCQs
-router.get("/chapter/:chapterId", getPublishedMCQs);
+// Student: All Quiz routes require Student Login
+router.get(
+  "/chapter/:chapterId",
+  protect,
+  authorize("student"),
+  getPublishedMCQs
+);
 
-// Student: Submit Quiz
-router.post("/submit", submitQuiz);
+router.post(
+  "/submit",
+  protect,
+  authorize("student"),
+  submitQuiz
+);
 
 // Teacher/Admin: Manage MCQs
 router.get(
