@@ -1,7 +1,15 @@
+
 const mongoose = require("mongoose");
 
 const subjectiveQASchema = new mongoose.Schema(
   {
+    // School identification
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "School",
+      required: true
+    },
+
     chapterId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Chapter",
@@ -40,12 +48,16 @@ const subjectiveQASchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// School-wise published question search
 subjectiveQASchema.index({
+  schoolId: 1,
   chapterId: 1,
   isPublished: 1
 });
 
+// School-wise teacher question management
 subjectiveQASchema.index({
+  schoolId: 1,
   createdBy: 1,
   createdAt: -1
 });
