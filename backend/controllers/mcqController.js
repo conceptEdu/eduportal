@@ -1,7 +1,9 @@
 
 const mongoose = require("mongoose");
+
 const MCQ = require("../models/MCQ");
 const Chapter = require("../models/Chapter");
+const Result = require("../models/Result");
 
 // =====================================
 // HELPERS
@@ -188,7 +190,7 @@ exports.getPublishedMCQs = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Get Published MCQs:", error.message);
+    console.error("Get Published MCQs:", error);
 
     return res.status(500).json({
       success: false,
@@ -261,7 +263,7 @@ exports.getManageMCQs = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Manage MCQs:", error.message);
+    console.error("Manage MCQs:", error);
 
     return res.status(500).json({
       success: false,
@@ -339,7 +341,7 @@ exports.createMCQ = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Create MCQ:", error.message);
+    console.error("Create MCQ:", error);
 
     return res.status(
       error.name === "ValidationError" ? 400 : 500
@@ -404,7 +406,6 @@ exports.updateMCQ = async (req, res) => {
       });
     }
 
-    // Verify new Chapter if chapterId is being changed
     if (req.body.chapterId !== undefined) {
       const chapter = await verifyChapter(
         req.body.chapterId,
@@ -449,7 +450,7 @@ exports.updateMCQ = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Update MCQ:", error.message);
+    console.error("Update MCQ:", error);
 
     return res.status(
       error.name === "ValidationError" ? 400 : 500
@@ -518,7 +519,7 @@ exports.togglePublishMCQ = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Toggle Publish MCQ:", error.message);
+    console.error("Toggle Publish MCQ:", error);
 
     return res.status(500).json({
       success: false,
@@ -577,7 +578,7 @@ exports.deleteMCQ = async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Delete MCQ:", error.message);
+    console.error("Delete MCQ:", error);
 
     return res.status(500).json({
       success: false,
@@ -587,14 +588,21 @@ exports.deleteMCQ = async (req, res) => {
 };
 
 // =====================================
-// 7. STUDENT: SUBMIT QUIZ
+// 7. STUDENT: SUBMIT QUIZ AND SAVE RESULT
 // =====================================
 
 exports.submitQuiz = async (req, res) => {
   try {
     const schoolId = getSchoolId(req);
-    const { chapterId, answers } = req.body;
+    const studentId = req.user && req.user.userId;
 
+    const {
+      chapterId,
+      answers,
+      timeTakenSeconds = 0
+    } = req.body;
+
+    // School validation
     if (!schoolId) {
       return res.status(400).json({
         success: false,
@@ -602,6 +610,15 @@ exports.submitQuiz = async (req, res) => {
       });
     }
 
+    // Student validation
+    if (!studentId || !isValidId(studentId)) {
+      return res.status(401).json({
+        success: false,
+        message: "Valid student login is required."
+      });
+    }
+
+    // Chapter validation
     if (!chapterId || !isValidId(chapterId)) {
       return res.status(400).json({
         success: false,
@@ -618,19 +635,31 @@ exports.submitQuiz = async (req, res) => {
       });
     }
 
-    if (!Array.isArray(answers) || answers.length === 0) {
+    // Answers validation
+    if (!Array.isArray(answers)) {
       return res.status(400).json({
         success: false,
-        message: "Answers are required."
+        message: "Answers must be an array."
       });
     }
 
+    if (
+      !Number.isInteger(timeTakenSeconds) ||
+      timeTakenSeconds < 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid time taken."
+      });
+    }
+
+    // Validate submitted answer format
     if (
       answers.some(item =>
         !item ||
         !isValidId(item.questionId) ||
         !Number.isInteger(item.selectedAnswer) ||
-        item.selectedAnswer < 0 ||
+        item.selectedAnswer < -1 ||
         item.selectedAnswer > 3
       )
     ) {
@@ -640,6 +669,7 @@ exports.submitQuiz = async (req, res) => {
       });
     }
 
+    // Prevent duplicate question IDs
     const submittedIds = answers.map(
       item => String(item.questionId)
     );
@@ -651,20 +681,23 @@ exports.submitQuiz = async (req, res) => {
       });
     }
 
+    // Fetch ALL published MCQs of this chapter
     const mcqs = await MCQ.find({
       schoolId,
-      _id: { $in: submittedIds },
       chapterId,
       isPublished: true
-    });
+    })
+      .sort({ displayOrder: 1, createdAt: 1 })
+      .lean();
 
-    if (mcqs.length !== answers.length) {
-      return res.status(400).json({
+    if (mcqs.length === 0) {
+      return res.status(404).json({
         success: false,
-        message: "Some questions are invalid or unpublished."
+        message: "No published questions found."
       });
     }
 
+    // Ensure submitted question IDs belong to this chapter
     const mcqMap = new Map(
       mcqs.map(mcq => [
         mcq._id.toString(),
@@ -672,49 +705,122 @@ exports.submitQuiz = async (req, res) => {
       ])
     );
 
-    let score = 0;
+    for (const item of answers) {
+      if (!mcqMap.has(String(item.questionId))) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid question or question does not belong to this chapter."
+        });
+      }
+    }
 
-    const results = answers.map(item => {
-      const mcq = mcqMap.get(
-        String(item.questionId)
-      );
+    // Map submitted answers
+    const submittedAnswerMap = new Map(
+      answers.map(item => [
+        String(item.questionId),
+        item.selectedAnswer
+      ])
+    );
+
+    let correctAnswers = 0;
+    let wrongAnswers = 0;
+    let unanswered = 0;
+
+    const savedAnswers = [];
+    const responseResults = [];
+
+    // Calculate result for every published question
+    for (const mcq of mcqs) {
+      const mcqId = mcq._id.toString();
+
+      const selectedOption =
+        submittedAnswerMap.has(mcqId)
+          ? submittedAnswerMap.get(mcqId)
+          : -1;
 
       const isCorrect =
-        mcq.correctAnswer === item.selectedAnswer;
+        selectedOption !== -1 &&
+        selectedOption === mcq.correctAnswer;
 
-      if (isCorrect) score++;
+      if (selectedOption === -1) {
+        unanswered++;
+      } else if (isCorrect) {
+        correctAnswers++;
+      } else {
+        wrongAnswers++;
+      }
 
-      return {
+      // Data saved in Result collection
+      savedAnswers.push({
+        mcqId: mcq._id,
+        selectedOption,
+        isCorrect
+      });
+
+      // Response sent to student
+      responseResults.push({
         questionId: mcq._id,
         question: mcq.question,
         options: mcq.options,
-        selectedAnswer: item.selectedAnswer,
+        selectedAnswer: selectedOption,
         correctAnswer: mcq.correctAnswer,
         isCorrect,
         explanation: mcq.explanation
-      };
-    });
+      });
+    }
 
     const totalQuestions = mcqs.length;
+    const attempted = correctAnswers + wrongAnswers;
+
+    const percentage = Number(
+      ((correctAnswers / totalQuestions) * 100).toFixed(2)
+    );
+
+    // Save permanent result in MongoDB
+    const savedResult = await Result.create({
+      schoolId,
+      studentId,
+      chapterId,
+      answers: savedAnswers,
+      totalQuestions,
+      correctAnswers,
+      wrongAnswers,
+      unanswered,
+      percentage,
+      timeTakenSeconds
+    });
 
     return res.status(200).json({
       success: true,
-      message: "Quiz submitted successfully.",
+      message: "Quiz submitted and result saved successfully.",
+
       result: {
+        resultId: savedResult._id,
+        schoolId: savedResult.schoolId,
+        studentId: savedResult.studentId,
+        chapterId: savedResult.chapterId,
         totalQuestions,
-        attempted: answers.length,
-        correct: score,
-        incorrect: answers.length - score,
-        score,
-        percentage: Number(
-          ((score / totalQuestions) * 100).toFixed(2)
-        ),
-        results
+        attempted,
+        correct: correctAnswers,
+        incorrect: wrongAnswers,
+        unanswered,
+        score: correctAnswers,
+        percentage,
+        timeTakenSeconds,
+        results: responseResults,
+        submittedAt: savedResult.createdAt
       }
     });
 
   } catch (error) {
-    console.error("Submit Quiz:", error.message);
+    console.error("Submit Quiz:", error);
+
+    if (error.name === "ValidationError") {
+      return res.status(400).json({
+        success: false,
+        message: error.message
+      });
+    }
 
     return res.status(500).json({
       success: false,
