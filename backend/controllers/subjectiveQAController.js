@@ -1,25 +1,65 @@
+
 const mongoose = require("mongoose");
 const SubjectiveQA = require("../models/SubjectiveQA");
 const Chapter = require("../models/Chapter");
 
-// GET Published Q&A by Chapter (Student)
+// =====================================
+// HELPERS
+// =====================================
+
+const getSchoolId = (req) => req.schoolId;
+
+const isValidId = (id) =>
+  mongoose.Types.ObjectId.isValid(id);
+
+const verifyChapter = async (chapterId, schoolId) => {
+  return Chapter.findOne({
+    _id: chapterId,
+    schoolId,
+    isActive: true
+  });
+};
+
+// =====================================
+// 1. GET PUBLISHED Q&A BY CHAPTER
+// Student API
+// =====================================
+
 const getQAByChapter = async (req, res) => {
   try {
+    const schoolId = getSchoolId(req);
     const { chapterId } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(chapterId)) {
+    if (!schoolId) {
+      return res.status(400).json({
+        success: false,
+        message: "School ID is missing"
+      });
+    }
+
+    if (!isValidId(chapterId)) {
       return res.status(400).json({
         success: false,
         message: "Invalid Chapter ID"
       });
     }
 
+    const chapter = await verifyChapter(chapterId, schoolId);
+
+    if (!chapter) {
+      return res.status(404).json({
+        success: false,
+        message: "Chapter not found"
+      });
+    }
+
     const questions = await SubjectiveQA.find({
+      schoolId,
       chapterId,
       isPublished: true
     }).sort({ createdAt: -1 });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       count: questions.length,
       data: questions
@@ -28,47 +68,83 @@ const getQAByChapter = async (req, res) => {
   } catch (error) {
     console.error("Get Q&A Error:", error.message);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Unable to fetch questions"
     });
   }
 };
 
+// =====================================
+// 2. GET Q&A MANAGEMENT LIST
+// =====================================
 
-// GET Teacher's Q&A Management List
 const getManageQA = async (req, res) => {
   try {
-    const filter =
-      req.user.role === "admin"
-        ? {}
-        : { createdBy: req.user.userId };
+    const schoolId = getSchoolId(req);
+
+    if (!schoolId) {
+      return res.status(400).json({
+        success: false,
+        message: "School ID is missing"
+      });
+    }
+
+    const filter = { schoolId };
+
+    if (req.user.role !== "admin") {
+      filter.createdBy = req.user.userId;
+    }
 
     const questions = await SubjectiveQA.find(filter)
-      .populate("chapterId", "title chapterNumber")
-      .populate("createdBy", "name email")
-      .sort({ createdAt: -1 });
+      .populate({
+        path: "chapterId",
+        select: "title chapterNumber",
+        match: { schoolId }
+      })
+      .populate({
+        path: "createdBy",
+        select: "name email",
+        match: { schoolId }
+      })
+      .sort({ createdAt: -1 })
+      .lean();
 
-    res.status(200).json({
+    const validQuestions = questions.filter(
+      item => item.chapterId && item.createdBy
+    );
+
+    return res.status(200).json({
       success: true,
-      count: questions.length,
-      data: questions
+      count: validQuestions.length,
+      data: validQuestions
     });
 
   } catch (error) {
     console.error("Manage Q&A Error:", error.message);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Unable to fetch questions"
     });
   }
 };
 
+// =====================================
+// 3. CREATE Q&A
+// =====================================
 
-// CREATE Q&A
 const createQA = async (req, res) => {
   try {
+    const schoolId = getSchoolId(req);
+
+    if (!schoolId) {
+      return res.status(400).json({
+        success: false,
+        message: "School ID is missing"
+      });
+    }
+
     const {
       chapterId,
       question,
@@ -78,8 +154,10 @@ const createQA = async (req, res) => {
 
     if (
       !chapterId ||
-      !question?.trim() ||
-      !answer?.trim()
+      typeof question !== "string" ||
+      !question.trim() ||
+      typeof answer !== "string" ||
+      !answer.trim()
     ) {
       return res.status(400).json({
         success: false,
@@ -87,30 +165,34 @@ const createQA = async (req, res) => {
       });
     }
 
-    if (!mongoose.Types.ObjectId.isValid(chapterId)) {
+    if (!isValidId(chapterId)) {
       return res.status(400).json({
         success: false,
         message: "Invalid Chapter ID"
       });
     }
 
-    if (language && !["Hindi", "English"].includes(language)) {
+    if (
+      language &&
+      !["Hindi", "English"].includes(language)
+    ) {
       return res.status(400).json({
         success: false,
         message: "Invalid language"
       });
     }
 
-    const chapter = await Chapter.findById(chapterId);
+    const chapter = await verifyChapter(chapterId, schoolId);
 
     if (!chapter) {
       return res.status(404).json({
         success: false,
-        message: "Chapter not found"
+        message: "Chapter not found in this school"
       });
     }
 
     const newQA = await SubjectiveQA.create({
+      schoolId,
       chapterId,
       question: question.trim(),
       answer: answer.trim(),
@@ -119,7 +201,7 @@ const createQA = async (req, res) => {
       isPublished: false
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       message: "Question created successfully as Draft",
       data: newQA
@@ -128,28 +210,46 @@ const createQA = async (req, res) => {
   } catch (error) {
     console.error("Create Q&A Error:", error.message);
 
-    res.status(500).json({
+    return res.status(
+      error.name === "ValidationError" ? 400 : 500
+    ).json({
       success: false,
-      message: "Unable to create question"
+      message:
+        error.name === "ValidationError"
+          ? error.message
+          : "Unable to create question"
     });
   }
 };
 
+// =====================================
+// 4. UPDATE Q&A
+// =====================================
 
-// UPDATE Q&A
 const updateQA = async (req, res) => {
   try {
+    const schoolId = getSchoolId(req);
     const { qaId } = req.params;
     const { question, answer, language, chapterId } = req.body;
 
-    if (!mongoose.Types.ObjectId.isValid(qaId)) {
+    if (!schoolId) {
+      return res.status(400).json({
+        success: false,
+        message: "School ID is missing"
+      });
+    }
+
+    if (!isValidId(qaId)) {
       return res.status(400).json({
         success: false,
         message: "Invalid Q&A ID"
       });
     }
 
-    const filter = { _id: qaId };
+    const filter = {
+      _id: qaId,
+      schoolId
+    };
 
     if (req.user.role !== "admin") {
       filter.createdBy = req.user.userId;
@@ -165,22 +265,30 @@ const updateQA = async (req, res) => {
     }
 
     if (question !== undefined) {
-      if (typeof question !== "string" || !question.trim()) {
+      if (
+        typeof question !== "string" ||
+        !question.trim()
+      ) {
         return res.status(400).json({
           success: false,
           message: "Question cannot be empty"
         });
       }
+
       qa.question = question.trim();
     }
 
     if (answer !== undefined) {
-      if (typeof answer !== "string" || !answer.trim()) {
+      if (
+        typeof answer !== "string" ||
+        !answer.trim()
+      ) {
         return res.status(400).json({
           success: false,
           message: "Answer cannot be empty"
         });
       }
+
       qa.answer = answer.trim();
     }
 
@@ -191,23 +299,27 @@ const updateQA = async (req, res) => {
           message: "Invalid language"
         });
       }
+
       qa.language = language;
     }
 
     if (chapterId !== undefined) {
-      if (!mongoose.Types.ObjectId.isValid(chapterId)) {
+      if (!isValidId(chapterId)) {
         return res.status(400).json({
           success: false,
           message: "Invalid Chapter ID"
         });
       }
 
-      const chapter = await Chapter.findById(chapterId);
+      const chapter = await verifyChapter(
+        chapterId,
+        schoolId
+      );
 
       if (!chapter) {
         return res.status(404).json({
           success: false,
-          message: "Chapter not found"
+          message: "Chapter not found in this school"
         });
       }
 
@@ -216,7 +328,7 @@ const updateQA = async (req, res) => {
 
     await qa.save();
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Question updated successfully",
       data: qa
@@ -225,27 +337,45 @@ const updateQA = async (req, res) => {
   } catch (error) {
     console.error("Update Q&A Error:", error.message);
 
-    res.status(500).json({
+    return res.status(
+      error.name === "ValidationError" ? 400 : 500
+    ).json({
       success: false,
-      message: "Unable to update question"
+      message:
+        error.name === "ValidationError"
+          ? error.message
+          : "Unable to update question"
     });
   }
 };
 
+// =====================================
+// 5. PUBLISH / UNPUBLISH Q&A
+// =====================================
 
-// PUBLISH / UNPUBLISH Q&A
 const togglePublishQA = async (req, res) => {
   try {
+    const schoolId = getSchoolId(req);
     const { qaId } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(qaId)) {
+    if (!schoolId) {
+      return res.status(400).json({
+        success: false,
+        message: "School ID is missing"
+      });
+    }
+
+    if (!isValidId(qaId)) {
       return res.status(400).json({
         success: false,
         message: "Invalid Q&A ID"
       });
     }
 
-    const filter = { _id: qaId };
+    const filter = {
+      _id: qaId,
+      schoolId
+    };
 
     if (req.user.role !== "admin") {
       filter.createdBy = req.user.userId;
@@ -264,7 +394,7 @@ const togglePublishQA = async (req, res) => {
 
     await qa.save();
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: qa.isPublished
         ? "Question published successfully"
@@ -275,27 +405,40 @@ const togglePublishQA = async (req, res) => {
   } catch (error) {
     console.error("Publish Q&A Error:", error.message);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Unable to change publish status"
     });
   }
 };
 
+// =====================================
+// 6. DELETE Q&A
+// =====================================
 
-// DELETE Q&A
 const deleteQA = async (req, res) => {
   try {
+    const schoolId = getSchoolId(req);
     const { qaId } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(qaId)) {
+    if (!schoolId) {
+      return res.status(400).json({
+        success: false,
+        message: "School ID is missing"
+      });
+    }
+
+    if (!isValidId(qaId)) {
       return res.status(400).json({
         success: false,
         message: "Invalid Q&A ID"
       });
     }
 
-    const filter = { _id: qaId };
+    const filter = {
+      _id: qaId,
+      schoolId
+    };
 
     if (req.user.role !== "admin") {
       filter.createdBy = req.user.userId;
@@ -310,7 +453,7 @@ const deleteQA = async (req, res) => {
       });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Question deleted successfully"
     });
@@ -318,13 +461,12 @@ const deleteQA = async (req, res) => {
   } catch (error) {
     console.error("Delete Q&A Error:", error.message);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Unable to delete question"
     });
   }
 };
-
 
 module.exports = {
   getQAByChapter,
