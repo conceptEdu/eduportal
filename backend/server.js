@@ -16,6 +16,7 @@ const authRoutes = require("./routes/authRoutes");
 const subjectiveQARoutes = require("./routes/subjectiveQARoutes");
 const videoRoutes = require("./routes/videoRoutes");
 const mcqRoutes = require("./routes/mcqRoutes");
+const resultRoutes = require("./routes/resultRoutes");
 
 const teacherAssignmentRoutes = require("./routes/teacherAssignmentRoutes");
 const studentRoutes = require("./routes/studentRoutes");
@@ -92,6 +93,7 @@ app.use("/api/subjective-qa", subjectiveQARoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/videos", videoRoutes);
 app.use("/api/mcq", mcqRoutes);
+app.use("/api/results", resultRoutes);
 
 app.use(
   "/api/teacher-assignments",
