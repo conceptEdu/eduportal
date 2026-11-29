@@ -1,3 +1,4 @@
+
 require("dotenv").config();
 
 const express = require("express");
@@ -5,6 +6,9 @@ const cors = require("cors");
 
 // Database Connection
 const connectDB = require("./config/db");
+
+// Tenant Middleware
+const tenantMiddleware = require("./middlewares/tenantMiddleware");
 
 // Import Routes
 const noteRoutes = require("./routes/noteRoutes");
@@ -26,13 +30,35 @@ const quizRoutes = require("./routes/quizRoutes");
 // Initialize Express
 const app = express();
 
-// Middleware
-app.use(cors());
+// Allowed School Domains
+const allowedOrigins = [
+  "https://knhs.portalssp.in",
+  "https://phskandsar.portalssp.in"
+];
+
+// CORS Configuration
+app.use(cors({
+  origin: (origin, callback) => {
+    // Allow requests without Origin (e.g. Postman).
+    // Tenant Middleware still validates school identity.
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(null, false);
+  },
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: [
+    "Content-Type",
+    "Authorization",
+    "X-School-Domain"
+  ]
+}));
 
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true }));
 
-// Home API
+// Home API - Public
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
@@ -41,7 +67,7 @@ app.get("/", (req, res) => {
   });
 });
 
-// Health API
+// Health API - Public
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
@@ -49,6 +75,10 @@ app.get("/api/health", (req, res) => {
     database: "Connection status managed by server"
   });
 });
+
+// Tenant Identification
+// All API routes below this point require a valid school.
+app.use("/api", tenantMiddleware);
 
 // API Routes
 app.use("/api/classes", classRoutes);
@@ -67,6 +97,7 @@ app.use(
   "/api/teacher-assignments",
   teacherAssignmentRoutes
 );
+
 app.use("/api/students", studentRoutes);
 app.use("/api/sections", sectionRoutes);
 
@@ -103,9 +134,9 @@ const startServer = async () => {
         `EduPortal Server running on port ${PORT}`
       );
       console.log("MongoDB connection initialized");
+      console.log("Multi-School Tenant Middleware enabled");
     });
 
-    // Handle server errors
     server.on("error", (error) => {
       console.error("Server Startup Error:", error.message);
       process.exit(1);
