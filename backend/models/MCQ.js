@@ -1,7 +1,15 @@
+
 const mongoose = require("mongoose");
 
 const mcqSchema = new mongoose.Schema(
   {
+    // School identification
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "School",
+      required: true
+    },
+
     chapterId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Chapter",
@@ -70,13 +78,17 @@ const mcqSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// School-wise MCQ listing
 mcqSchema.index({
+  schoolId: 1,
   chapterId: 1,
   isPublished: 1,
   displayOrder: 1
 });
 
+// School-wise teacher MCQ management
 mcqSchema.index({
+  schoolId: 1,
   createdBy: 1,
   createdAt: -1
 });
