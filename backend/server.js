@@ -28,11 +28,15 @@ const subjectRoutes = require("./routes/subjectRoutes");
 const chapterRoutes = require("./routes/chapterRoutes");
 const quizRoutes = require("./routes/quizRoutes");
 
+// Super Admin Routes
+const superAdminRoutes = require("./routes/superAdminRoutes");
+
 // Initialize Express
 const app = express();
 
-// Allowed School Domains
+// Allowed Frontend Domains
 const allowedOrigins = [
+  "https://portalssp.in",
   "https://knhs.portalssp.in",
   "https://phskandsar.portalssp.in"
 ];
@@ -40,8 +44,7 @@ const allowedOrigins = [
 // CORS Configuration
 app.use(cors({
   origin: (origin, callback) => {
-    // Allow requests without Origin (e.g. Postman).
-    // Tenant Middleware still validates school identity.
+    // Allow requests without Origin (Postman/server requests).
     if (!origin || allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
@@ -77,11 +80,51 @@ app.get("/api/health", (req, res) => {
   });
 });
 
+// Main Portal Origin Protection
+const mainPortalOnly = (req, res, next) => {
+  const origin = req.get("origin");
+
+  // Allow Postman and server-to-server requests.
+  if (!origin) {
+    return next();
+  }
+
+  try {
+    const url = new URL(origin);
+
+    if (
+      url.hostname.toLowerCase() !== "portalssp.in" ||
+      (process.env.NODE_ENV === "production" &&
+        url.protocol !== "https:")
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Main Super Admin Portal access denied."
+      });
+    }
+
+    next();
+  } catch {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid request origin."
+    });
+  }
+};
+
+// Super Admin APIs
+// IMPORTANT: These routes must stay BEFORE Tenant Middleware.
+app.use(
+  "/api/super-admin",
+  mainPortalOnly,
+  superAdminRoutes
+);
+
 // Tenant Identification
-// All API routes below this point require a valid school.
+// All school APIs below require a valid school domain.
 app.use("/api", tenantMiddleware);
 
-// API Routes
+// School APIs
 app.use("/api/classes", classRoutes);
 app.use("/api/streams", streamRoutes);
 app.use("/api/subjects", subjectRoutes);
@@ -141,11 +184,10 @@ const startServer = async () => {
     await connectDB();
 
     const server = app.listen(PORT, "0.0.0.0", () => {
-      console.log(
-        `EduPortal Server running on port ${PORT}`
-      );
+      console.log(`EduPortal Server running on port ${PORT}`);
       console.log("MongoDB connection initialized");
       console.log("Multi-School Tenant Middleware enabled");
+      console.log("Super Admin routes enabled");
     });
 
     server.on("error", (error) => {
