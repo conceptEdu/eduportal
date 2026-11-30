@@ -32,6 +32,12 @@ const superAdminSchema = new mongoose.Schema(
       immutable: true
     },
 
+    isMaster: {
+      type: Boolean,
+      default: false,
+      immutable: true
+    },
+
     isActive: {
       type: Boolean,
       default: true
@@ -48,16 +54,14 @@ const superAdminSchema = new mongoose.Schema(
   }
 );
 
-// Email must be globally unique
 superAdminSchema.index(
   { email: 1 },
   { unique: true }
 );
 
-// Find active Super Admins
 superAdminSchema.index({
   isActive: 1,
-  name: 1
+  isMaster: 1
 });
 
 module.exports = mongoose.model(
