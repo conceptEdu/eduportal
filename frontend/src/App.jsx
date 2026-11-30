@@ -22,11 +22,15 @@ import StudentRegistration from "./components/StudentRegistration";
 import StudentLogin from "./components/StudentLogin";
 import StudentDashboard from "./pages/StudentDashboard";
 
+import SuperAdminLogin from "./pages/SuperAdminLogin";
+import SuperAdminDashboard from "./pages/SuperAdminDashboard";
+import AddSchool from "./pages/AddSchool";
+
 import "./App.css";
 
-const getSchoolName = () => {
-  const hostname = window.location.hostname.toLowerCase();
+const getHostname = () => window.location.hostname.toLowerCase();
 
+const getSchoolName = (hostname) => {
   if (hostname === "knhs.portalssp.in") {
     return "K.N. PLUS 2 HIGH SCHOOL ICHAK";
   }
@@ -35,12 +39,54 @@ const getSchoolName = () => {
     return "PROJECT PLUS 2 HIGH SCHOOL KANDSAR";
   }
 
-  return "EduPortal";
+  return "";
 };
 
 function App() {
-  const schoolName = getSchoolName();
+  const hostname = getHostname();
 
+  const isMainPortal = hostname === "portalssp.in";
+  const schoolName = getSchoolName(hostname);
+  const isSchoolPortal = Boolean(schoolName);
+
+  // Super Admin Session
+  const [superAdmin, setSuperAdmin] = useState(() => {
+    if (!isMainPortal) return null;
+
+    try {
+      const token = sessionStorage.getItem("superadmin_token");
+      const userData = sessionStorage.getItem("superadmin_user");
+      const user = userData ? JSON.parse(userData) : null;
+
+      if (!token || !user || user.role !== "superadmin") {
+        return null;
+      }
+
+      return user;
+    } catch {
+      return null;
+    }
+  });
+
+  const [mainPortalStep, setMainPortalStep] = useState(() => {
+    if (!isMainPortal) return "home";
+
+    try {
+      const token = sessionStorage.getItem("superadmin_token");
+      const userData = sessionStorage.getItem("superadmin_user");
+      const user = userData ? JSON.parse(userData) : null;
+
+      if (token && user?.role === "superadmin") {
+        return "superadmin-dashboard";
+      }
+    } catch {
+      return "superadmin-login";
+    }
+
+    return "superadmin-login";
+  });
+
+  // School Portal Session
   const [selectedClass, setSelectedClass] = useState(null);
   const [selectedStream, setSelectedStream] = useState(null);
   const [selectedSubject, setSelectedSubject] = useState(null);
@@ -49,6 +95,8 @@ function App() {
   const [history, setHistory] = useState([]);
 
   const [savedUser] = useState(() => {
+    if (!isSchoolPortal) return null;
+
     try {
       const token = sessionStorage.getItem("eduportal_token");
       const userData = sessionStorage.getItem("eduportal_user");
@@ -87,6 +135,34 @@ function App() {
     return "student-dashboard";
   });
 
+  // Super Admin Actions
+  const handleSuperAdminLogin = (user) => {
+    setSuperAdmin(user);
+    setMainPortalStep("superadmin-dashboard");
+  };
+
+  const handleSuperAdminAction = (action) => {
+    const actionSteps = {
+      "add-school": "add-school"
+    };
+
+    if (actionSteps[action]) {
+      setMainPortalStep(actionSteps[action]);
+      return;
+    }
+
+    alert("यह सुविधा अगले चरण में विकसित की जाएगी।");
+  };
+
+  const handleSuperAdminLogout = () => {
+    sessionStorage.removeItem("superadmin_token");
+    sessionStorage.removeItem("superadmin_user");
+
+    setSuperAdmin(null);
+    setMainPortalStep("superadmin-login");
+  };
+
+  // School Navigation
   const getCurrentPage = () => ({
     step,
     selectedClass,
@@ -145,6 +221,7 @@ function App() {
     else setStep("home");
   };
 
+  // School Login Handlers
   const handleTeacherLogin = (user) => {
     if (user.role !== "teacher") return;
 
@@ -170,6 +247,8 @@ function App() {
   };
 
   const handleStudentLogin = (user) => {
+    sessionStorage.setItem("eduportal_user", JSON.stringify(user));
+
     setStudent(user);
     setTeacher(null);
     setAdmin(null);
@@ -177,6 +256,7 @@ function App() {
     setStep("student-dashboard");
   };
 
+  // School Admin Actions
   const handleAdminAction = (action) => {
     const actionSteps = {
       "create-teacher": "create-teacher",
@@ -193,6 +273,7 @@ function App() {
     alert("यह सुविधा अभी विकसित की जानी है।");
   };
 
+  // School Logout Handlers
   const handleAdminLogout = () => {
     sessionStorage.removeItem("eduportal_token");
     sessionStorage.removeItem("eduportal_user");
@@ -226,10 +307,50 @@ function App() {
     setStep("home");
   };
 
+  // Main Super Admin Portal
+  if (isMainPortal) {
+    return (
+      <div className="app">
+        {mainPortalStep === "superadmin-login" && (
+          <SuperAdminLogin
+            onLogin={handleSuperAdminLogin}
+          />
+        )}
+
+        {mainPortalStep === "superadmin-dashboard" && superAdmin && (
+          <SuperAdminDashboard
+            admin={superAdmin}
+            onLogout={handleSuperAdminLogout}
+            onAction={handleSuperAdminAction}
+          />
+        )}
+
+        {mainPortalStep === "add-school" && superAdmin && (
+          <AddSchool
+            onBack={() => setMainPortalStep("superadmin-dashboard")}
+            onSuccess={() => {
+              setMainPortalStep("superadmin-dashboard");
+            }}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // Block Unknown Domains
+  if (!isSchoolPortal) {
+    return (
+      <main className="container">
+        <h2>Portal Not Found</h2>
+        <p>This domain is not registered for EduPortal.</p>
+      </main>
+    );
+  }
+
+  // School Home
   return (
     <div className="app">
 
-      {/* School Home */}
       {step === "home" && (
         <main className="container">
           <div className="school-home">
@@ -275,29 +396,24 @@ function App() {
         </main>
       )}
 
-      {/* Admin Login */}
       {step === "admin-login" && (
         <div>
           <button onClick={() => setStep("home")}>
             ← Back to Home
           </button>
-
           <AdminLogin onLogin={handleAdminLogin} />
         </div>
       )}
 
-      {/* Teacher Login */}
       {step === "teacher-login" && (
         <div>
           <button onClick={() => setStep("home")}>
             ← Back to Home
           </button>
-
           <TeacherLogin onLogin={handleTeacherLogin} />
         </div>
       )}
 
-      {/* Student Login */}
       {step === "student-login" && (
         <div>
           <button onClick={() => setStep("home")}>
@@ -311,20 +427,17 @@ function App() {
         </div>
       )}
 
-      {/* Student Registration */}
       {step === "student-registration" && (
         <div>
           <button onClick={() => setStep("home")}>
             ← Back to Home
           </button>
-
           <StudentRegistration
             onRegistered={handleStudentLogin}
           />
         </div>
       )}
 
-      {/* Admin Dashboard */}
       {step === "admin-dashboard" && admin && (
         <AdminDashboard
           admin={admin}
@@ -333,7 +446,6 @@ function App() {
         />
       )}
 
-      {/* Add Teacher */}
       {step === "create-teacher" && (
         <CreateTeacher
           onBack={() => setStep("admin-dashboard")}
@@ -341,7 +453,6 @@ function App() {
         />
       )}
 
-      {/* View Teachers */}
       {step === "view-teachers" && (
         <ViewTeachers
           onBack={() => setStep("admin-dashboard")}
@@ -349,7 +460,6 @@ function App() {
         />
       )}
 
-      {/* Update Teacher */}
       {step === "update-teacher" && (
         <UpdateTeacher
           onBack={() => setStep("admin-dashboard")}
@@ -357,7 +467,6 @@ function App() {
         />
       )}
 
-      {/* Delete Teacher */}
       {step === "delete-teacher" && (
         <DeleteTeacher
           onBack={() => setStep("admin-dashboard")}
@@ -365,7 +474,6 @@ function App() {
         />
       )}
 
-      {/* Teacher Dashboard */}
       {step === "teacher-dashboard" && teacher && (
         <TeacherDashboard
           teacher={teacher}
@@ -374,12 +482,10 @@ function App() {
         />
       )}
 
-      {/* Teacher Videos */}
       {step === "teacher-videos" && (
         <TeacherVideoManagement />
       )}
 
-      {/* Student Dashboard */}
       {step === "student-dashboard" && student && (
         <StudentDashboard
           student={student}
@@ -391,7 +497,6 @@ function App() {
         />
       )}
 
-      {/* Stream Selection */}
       {step === "stream" && selectedClass && (
         <StreamSelection
           classId={selectedClass._id}
@@ -405,7 +510,6 @@ function App() {
         />
       )}
 
-      {/* Subject Selection */}
       {step === "subject" && selectedClass && (
         <SubjectSelection
           classId={selectedClass._id}
@@ -420,7 +524,6 @@ function App() {
         />
       )}
 
-      {/* Chapter Selection */}
       {step === "chapter" && selectedSubject && (
         <ChapterSelection
           subjectId={selectedSubject._id}
@@ -434,7 +537,6 @@ function App() {
         />
       )}
 
-      {/* Chapter Content */}
       {step === "hub" && selectedChapter && (
         <ChapterContentHub
           chapter={selectedChapter}
