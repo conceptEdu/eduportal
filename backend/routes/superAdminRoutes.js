@@ -8,7 +8,10 @@ const {
 } = require("../controllers/superAdminController");
 
 const {
-  createSchool
+  createSchool,
+  getSchools,
+  updateSchool,
+  deleteSchool
 } = require("../controllers/schoolController");
 
 const {
@@ -18,18 +21,16 @@ const {
 // Super Admin Login
 router.post("/login", loginSuperAdmin);
 
-// Create Super Admin
-router.post(
-  "/create",
-  protectSuperAdmin,
-  createSuperAdmin
-);
+// All routes below require Super Admin authentication.
+router.use(protectSuperAdmin);
 
-// Add New School
-router.post(
-  "/schools",
-  protectSuperAdmin,
-  createSchool
-);
+// Super Admin Management
+router.post("/create", createSuperAdmin);
+
+// School Management
+router.post("/schools", createSchool);
+router.get("/schools", getSchools);
+router.put("/schools/:id", updateSchool);
+router.delete("/schools/:id", deleteSchool);
 
 module.exports = router;
