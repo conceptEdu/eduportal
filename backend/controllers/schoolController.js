@@ -92,7 +92,6 @@ const createSchool = async (req, res) => {
       message: "School created successfully",
       data: school
     });
-
   } catch (error) {
     console.error("Create School Error:", error);
 
@@ -122,7 +121,6 @@ const getSchools = async (req, res) => {
       count: schools.length,
       data: schools
     });
-
   } catch (error) {
     console.error("Get Schools Error:", error);
 
@@ -195,7 +193,6 @@ const updateSchool = async (req, res) => {
       message: "School updated successfully",
       data: school
     });
-
   } catch (error) {
     console.error("Update School Error:", error);
 
@@ -206,7 +203,7 @@ const updateSchool = async (req, res) => {
   }
 };
 
-// Delete School = Soft Deactivation
+// Deactivate School (Data Retained)
 const deleteSchool = async (req, res) => {
   try {
     const { id } = req.params;
@@ -241,9 +238,8 @@ const deleteSchool = async (req, res) => {
         isActive: school.isActive
       }
     });
-
   } catch (error) {
-    console.error("Delete School Error:", error);
+    console.error("Deactivate School Error:", error);
 
     return res.status(500).json({
       success: false,
@@ -252,7 +248,7 @@ const deleteSchool = async (req, res) => {
   }
 };
 
-// Activate Deactivated School
+// Activate School
 const activateSchool = async (req, res) => {
   try {
     const { id } = req.params;
@@ -267,7 +263,7 @@ const activateSchool = async (req, res) => {
     const school = await School.findByIdAndUpdate(
       id,
       { $set: { isActive: true } },
-      { new: true }
+      { new: true, runValidators: true }
     );
 
     if (!school) {
@@ -279,7 +275,7 @@ const activateSchool = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: "School activated successfully.",
+      message: "School activated successfully",
       data: {
         id: school._id,
         name: school.name,
@@ -287,7 +283,6 @@ const activateSchool = async (req, res) => {
         isActive: school.isActive
       }
     });
-
   } catch (error) {
     console.error("Activate School Error:", error);
 
