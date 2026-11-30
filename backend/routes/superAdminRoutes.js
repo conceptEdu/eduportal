@@ -8,17 +8,28 @@ const {
 } = require("../controllers/superAdminController");
 
 const {
+  createSchool
+} = require("../controllers/schoolController");
+
+const {
   protectSuperAdmin
 } = require("../middlewares/superAdminMiddleware");
 
-// Super Admin Login - Public
+// Super Admin Login
 router.post("/login", loginSuperAdmin);
 
-// Create Another Super Admin - Protected
+// Create Super Admin
 router.post(
   "/create",
   protectSuperAdmin,
   createSuperAdmin
+);
+
+// Add New School
+router.post(
+  "/schools",
+  protectSuperAdmin,
+  createSchool
 );
 
 module.exports = router;
