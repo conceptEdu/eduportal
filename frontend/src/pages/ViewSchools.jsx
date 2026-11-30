@@ -146,6 +146,46 @@ function ViewSchools({ onBack, mode = "view" }) {
     }
   };
 
+  // NEW: Activate inactive school
+  const handleActivate = async (school) => {
+    const confirmed = window.confirm(
+      `क्या आप "${school.name}" को फिर से Activate करना चाहते हैं?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setSaving(true);
+      setError("");
+      setMessage("");
+
+      const token = sessionStorage.getItem("superadmin_token");
+
+      const response = await axios.patch(
+        `${API_URL}/super-admin/schools/${school._id}/activate`,
+        {},
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+
+      setMessage(
+        response.data.message || "School activated successfully."
+      );
+
+      await fetchSchools();
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+        "Unable to activate school."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const totalPages = Math.max(
     1,
     Math.ceil(schools.length / pageSize)
@@ -162,7 +202,7 @@ function ViewSchools({ onBack, mode = "view" }) {
     mode === "update"
       ? "Update School"
       : mode === "delete"
-      ? "Deactivate School"
+      ? "Activate / Deactivate School"
       : "Registered Schools";
 
   return (
@@ -245,6 +285,18 @@ function ViewSchools({ onBack, mode = "view" }) {
                 onClick={() => handleDeactivate(school)}
               >
                 Deactivate School
+              </button>
+            )}
+
+            {/* NEW: Activate button for inactive schools */}
+            {mode === "delete" && !school.isActive && (
+              <button
+                type="button"
+                style={styles.activateButton}
+                disabled={saving}
+                onClick={() => handleActivate(school)}
+              >
+                Activate School
               </button>
             )}
           </article>
@@ -448,6 +500,19 @@ const styles = {
     border: "none",
     borderRadius: "8px",
     background: "#dc2626",
+    color: "#ffffff",
+    fontSize: "15px",
+    fontWeight: "600",
+    cursor: "pointer"
+  },
+  // NEW: Activate button styling
+  activateButton: {
+    width: "100%",
+    minHeight: "46px",
+    marginTop: "14px",
+    border: "none",
+    borderRadius: "8px",
+    background: "#15803d",
     color: "#ffffff",
     fontSize: "15px",
     fontWeight: "600",
