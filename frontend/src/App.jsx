@@ -25,6 +25,7 @@ import StudentDashboard from "./pages/StudentDashboard";
 import SuperAdminLogin from "./pages/SuperAdminLogin";
 import SuperAdminDashboard from "./pages/SuperAdminDashboard";
 import AddSchool from "./pages/AddSchool";
+import ViewSchools from "./pages/ViewSchools";
 
 import "./App.css";
 
@@ -143,7 +144,8 @@ function App() {
 
   const handleSuperAdminAction = (action) => {
     const actionSteps = {
-      "add-school": "add-school"
+      "add-school": "add-school",
+      "view-schools": "view-schools"
     };
 
     if (actionSteps[action]) {
@@ -331,6 +333,12 @@ function App() {
             onSuccess={() => {
               setMainPortalStep("superadmin-dashboard");
             }}
+          />
+        )}
+
+        {mainPortalStep === "view-schools" && superAdmin && (
+          <ViewSchools
+            onBack={() => setMainPortalStep("superadmin-dashboard")}
           />
         )}
       </div>
