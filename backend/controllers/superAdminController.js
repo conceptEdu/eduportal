@@ -67,7 +67,8 @@ const loginSuperAdmin = async (req, res) => {
         id: superAdmin._id,
         name: superAdmin.name,
         email: superAdmin.email,
-        role: "superadmin"
+        role: superAdmin.role,
+        isMaster: superAdmin.isMaster
       }
     });
 
@@ -81,6 +82,88 @@ const loginSuperAdmin = async (req, res) => {
   }
 };
 
+// Create Another Super Admin
+const createSuperAdmin = async (req, res) => {
+  try {
+    const { name, email, password } = req.body;
+
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Name, email and password are required"
+      });
+    }
+
+    if (name.trim().length < 2) {
+      return res.status(400).json({
+        success: false,
+        message: "Name must have at least 2 characters"
+      });
+    }
+
+    if (password.length < 12) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must have at least 12 characters"
+      });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const existing = await SuperAdmin.findOne({
+      email: normalizedEmail
+    });
+
+    if (existing) {
+      return res.status(409).json({
+        success: false,
+        message: "Email already registered as Super Admin"
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 12);
+
+    const newSuperAdmin = await SuperAdmin.create({
+      name: name.trim(),
+      email: normalizedEmail,
+      password: hashedPassword,
+      role: "superadmin",
+      isMaster: false,
+      isActive: true,
+      createdBy: req.superAdmin.id
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Super Admin created successfully",
+      data: {
+        id: newSuperAdmin._id,
+        name: newSuperAdmin.name,
+        email: newSuperAdmin.email,
+        role: newSuperAdmin.role,
+        isMaster: newSuperAdmin.isMaster,
+        isActive: newSuperAdmin.isActive
+      }
+    });
+
+  } catch (error) {
+    console.error("Create Super Admin Error:", error);
+
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Email already registered"
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to create Super Admin"
+    });
+  }
+};
+
 module.exports = {
-  loginSuperAdmin
+  loginSuperAdmin,
+  createSuperAdmin
 };
