@@ -27,9 +27,7 @@ const createSchool = async (req, res) => {
       });
     }
 
-    if (
-      !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(normalizedSlug)
-    ) {
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(normalizedSlug)) {
       return res.status(400).json({
         success: false,
         message: "Invalid school slug"
@@ -254,9 +252,56 @@ const deleteSchool = async (req, res) => {
   }
 };
 
+// Activate Deactivated School
+const activateSchool = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid school ID"
+      });
+    }
+
+    const school = await School.findByIdAndUpdate(
+      id,
+      { $set: { isActive: true } },
+      { new: true }
+    );
+
+    if (!school) {
+      return res.status(404).json({
+        success: false,
+        message: "School not found"
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "School activated successfully.",
+      data: {
+        id: school._id,
+        name: school.name,
+        domain: school.domain,
+        isActive: school.isActive
+      }
+    });
+
+  } catch (error) {
+    console.error("Activate School Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to activate school"
+    });
+  }
+};
+
 module.exports = {
   createSchool,
   getSchools,
   updateSchool,
-  deleteSchool
+  deleteSchool,
+  activateSchool
 };
