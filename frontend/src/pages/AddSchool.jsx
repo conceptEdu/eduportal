@@ -8,22 +8,12 @@ function AddSchool({ onBack, onSuccess }) {
   const [form, setForm] = useState({
     name: "",
     slug: "",
-    domain: "",
     plan: "free"
   });
 
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-
-    setForm((prev) => ({
-      ...prev,
-      [name]: value
-    }));
-  };
 
   const handleNameChange = (e) => {
     const name = e.target.value;
@@ -35,7 +25,16 @@ function AddSchool({ onBack, onSuccess }) {
         .toLowerCase()
         .trim()
         .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "")
+        .replace(/^-+|-+$/g, "")
+    }));
+  };
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setForm((prev) => ({
+      ...prev,
+      [name]: value
     }));
   };
 
@@ -45,18 +44,28 @@ function AddSchool({ onBack, onSuccess }) {
     setMessage("");
     setError("");
 
+    if (!form.name.trim() || !form.slug.trim()) {
+      setError("School Name और Slug आवश्यक हैं।");
+      return;
+    }
+
     try {
       setLoading(true);
 
       const token = sessionStorage.getItem("superadmin_token");
 
+      if (!token) {
+        setError("Super Admin session नहीं मिला। दोबारा Login करें।");
+        return;
+      }
+
       const response = await axios.post(
         `${API_URL}/super-admin/schools`,
         {
-          ...form,
           name: form.name.trim(),
           slug: form.slug.trim().toLowerCase(),
-          domain: form.domain.trim().toLowerCase()
+          domain: `${form.slug.trim().toLowerCase()}.portalssp.in`,
+          plan: form.plan
         },
         {
           headers: {
@@ -72,34 +81,40 @@ function AddSchool({ onBack, onSuccess }) {
       setForm({
         name: "",
         slug: "",
-        domain: "",
         plan: "free"
       });
 
-      if (onSuccess) onSuccess(response.data.data);
+      if (onSuccess) {
+        onSuccess(response.data.data);
+      }
 
     } catch (err) {
       setError(
         err.response?.data?.message ||
-        "Unable to create school. Please try again."
+        "Unable to create school."
       );
     } finally {
       setLoading(false);
     }
   };
 
+  const generatedDomain = form.slug.trim()
+    ? `${form.slug.trim().toLowerCase()}.portalssp.in`
+    : "schoolname.portalssp.in";
+
   return (
     <main style={styles.container}>
       <section style={styles.formBox}>
         <h1 style={styles.heading}>Add New School</h1>
+
         <p style={styles.subtitle}>
-          Register a school in EduPortal
+          Register a new school in EduPortal
         </p>
 
         <form onSubmit={handleSubmit}>
           <label style={styles.label}>School Name</label>
+
           <input
-            name="name"
             value={form.name}
             onChange={handleNameChange}
             placeholder="Enter school name"
@@ -109,6 +124,7 @@ function AddSchool({ onBack, onSuccess }) {
           />
 
           <label style={styles.label}>School Slug</label>
+
           <input
             name="slug"
             value={form.slug}
@@ -116,19 +132,17 @@ function AddSchool({ onBack, onSuccess }) {
             placeholder="school-name"
             style={styles.input}
             required
+            maxLength={63}
           />
 
-          <label style={styles.label}>School Domain</label>
-          <input
-            name="domain"
-            value={form.domain}
-            onChange={handleChange}
-            placeholder="school.portalssp.in"
-            style={styles.input}
-            required
-          />
+          <label style={styles.label}>Generated School Domain</label>
+
+          <div style={styles.domainBox}>
+            {generatedDomain}
+          </div>
 
           <label style={styles.label}>School Plan</label>
+
           <select
             name="plan"
             value={form.plan}
@@ -155,7 +169,10 @@ function AddSchool({ onBack, onSuccess }) {
           <button
             type="submit"
             disabled={loading}
-            style={styles.submitButton}
+            style={{
+              ...styles.submitButton,
+              opacity: loading ? 0.65 : 1
+            }}
           >
             {loading ? "Adding School..." : "Add School"}
           </button>
@@ -166,7 +183,7 @@ function AddSchool({ onBack, onSuccess }) {
           onClick={onBack}
           style={styles.backButton}
         >
-          ← Back
+          ← Back to Dashboard
         </button>
       </section>
     </main>
@@ -215,6 +232,19 @@ const styles = {
     fontSize: "16px",
     boxSizing: "border-box",
     background: "#ffffff"
+  },
+  domainBox: {
+    minHeight: "46px",
+    display: "flex",
+    alignItems: "center",
+    padding: "0 12px",
+    marginBottom: "18px",
+    border: "1px solid #cbd5e1",
+    borderRadius: "8px",
+    background: "#f8fafc",
+    color: "#1d4ed8",
+    fontWeight: "600",
+    overflowWrap: "anywhere"
   },
   submitButton: {
     width: "100%",
