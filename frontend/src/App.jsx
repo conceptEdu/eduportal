@@ -145,7 +145,9 @@ function App() {
   const handleSuperAdminAction = (action) => {
     const actionSteps = {
       "add-school": "add-school",
-      "view-schools": "view-schools"
+      "view-schools": "view-schools",
+      "update-school": "update-school",
+      "delete-school": "delete-school"
     };
 
     if (actionSteps[action]) {
@@ -314,9 +316,7 @@ function App() {
     return (
       <div className="app">
         {mainPortalStep === "superadmin-login" && (
-          <SuperAdminLogin
-            onLogin={handleSuperAdminLogin}
-          />
+          <SuperAdminLogin onLogin={handleSuperAdminLogin} />
         )}
 
         {mainPortalStep === "superadmin-dashboard" && superAdmin && (
@@ -338,6 +338,21 @@ function App() {
 
         {mainPortalStep === "view-schools" && superAdmin && (
           <ViewSchools
+            mode="view"
+            onBack={() => setMainPortalStep("superadmin-dashboard")}
+          />
+        )}
+
+        {mainPortalStep === "update-school" && superAdmin && (
+          <ViewSchools
+            mode="update"
+            onBack={() => setMainPortalStep("superadmin-dashboard")}
+          />
+        )}
+
+        {mainPortalStep === "delete-school" && superAdmin && (
+          <ViewSchools
+            mode="delete"
             onBack={() => setMainPortalStep("superadmin-dashboard")}
           />
         )}
