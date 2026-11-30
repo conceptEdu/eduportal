@@ -4,13 +4,10 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 
-// Database Connection
 const connectDB = require("./config/db");
-
-// Tenant Middleware
 const tenantMiddleware = require("./middlewares/tenantMiddleware");
 
-// Import Routes
+// School Routes
 const noteRoutes = require("./routes/noteRoutes");
 const authRoutes = require("./routes/authRoutes");
 const subjectiveQARoutes = require("./routes/subjectiveQARoutes");
@@ -31,27 +28,64 @@ const quizRoutes = require("./routes/quizRoutes");
 // Super Admin Routes
 const superAdminRoutes = require("./routes/superAdminRoutes");
 
-// Initialize Express
 const app = express();
 
-// Allowed Frontend Domains
-const allowedOrigins = [
-  "https://portalssp.in",
-  "https://knhs.portalssp.in",
-  "https://phskandsar.portalssp.in"
-];
+const ROOT_DOMAIN = "portalssp.in";
 
-// CORS Configuration
+// Check allowed frontend origins.
+const isAllowedOrigin = (origin) => {
+  try {
+    const url = new URL(origin);
+
+    if (
+      process.env.NODE_ENV === "production" &&
+      url.protocol !== "https:"
+    ) {
+      return false;
+    }
+
+    const hostname = url.hostname.toLowerCase();
+
+    // Main Super Admin Portal
+    if (hostname === ROOT_DOMAIN) {
+      return true;
+    }
+
+    // Only one-level school subdomains.
+    const schoolDomainPattern =
+      /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.portalssp\.in$/;
+
+    return schoolDomainPattern.test(hostname);
+
+  } catch {
+    return false;
+  }
+};
+
+// Dynamic CORS Configuration
 app.use(cors({
   origin: (origin, callback) => {
-    // Allow requests without Origin (Postman/server requests).
-    if (!origin || allowedOrigins.includes(origin)) {
+    // Allow Postman and server-to-server requests.
+    if (!origin) {
       return callback(null, true);
     }
 
-    return callback(null, false);
+    if (isAllowedOrigin(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(
+      new Error("Origin not allowed by EduPortal CORS")
+    );
   },
-  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  methods: [
+    "GET",
+    "POST",
+    "PUT",
+    "PATCH",
+    "DELETE",
+    "OPTIONS"
+  ],
   allowedHeaders: [
     "Content-Type",
     "Authorization",
@@ -62,7 +96,7 @@ app.use(cors({
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true }));
 
-// Home API - Public
+// Home API
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
@@ -71,12 +105,11 @@ app.get("/", (req, res) => {
   });
 });
 
-// Health API - Public
+// Health API
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
-    message: "EduPortal API is healthy",
-    database: "Connection status managed by server"
+    message: "EduPortal API is healthy"
   });
 });
 
@@ -84,7 +117,7 @@ app.get("/api/health", (req, res) => {
 const mainPortalOnly = (req, res, next) => {
   const origin = req.get("origin");
 
-  // Allow Postman and server-to-server requests.
+  // Allow Postman/server requests.
   if (!origin) {
     return next();
   }
@@ -93,7 +126,7 @@ const mainPortalOnly = (req, res, next) => {
     const url = new URL(origin);
 
     if (
-      url.hostname.toLowerCase() !== "portalssp.in" ||
+      url.hostname.toLowerCase() !== ROOT_DOMAIN ||
       (process.env.NODE_ENV === "production" &&
         url.protocol !== "https:")
     ) {
@@ -103,7 +136,8 @@ const mainPortalOnly = (req, res, next) => {
       });
     }
 
-    next();
+    return next();
+
   } catch {
     return res.status(400).json({
       success: false,
@@ -112,16 +146,14 @@ const mainPortalOnly = (req, res, next) => {
   }
 };
 
-// Super Admin APIs
-// IMPORTANT: These routes must stay BEFORE Tenant Middleware.
+// Super Admin APIs must be before Tenant Middleware.
 app.use(
   "/api/super-admin",
   mainPortalOnly,
   superAdminRoutes
 );
 
-// Tenant Identification
-// All school APIs below require a valid school domain.
+// Dynamic School Tenant Identification
 app.use("/api", tenantMiddleware);
 
 // School APIs
@@ -169,7 +201,8 @@ app.use((err, req, res, next) => {
   res.status(statusCode).json({
     success: false,
     message:
-      statusCode >= 500 && process.env.NODE_ENV === "production"
+      statusCode >= 500 &&
+      process.env.NODE_ENV === "production"
         ? "Internal Server Error"
         : err.message || "Internal Server Error"
   });
@@ -178,7 +211,6 @@ app.use((err, req, res, next) => {
 // Server Configuration
 const PORT = process.env.PORT || 5000;
 
-// Start Server
 const startServer = async () => {
   try {
     await connectDB();
@@ -186,7 +218,8 @@ const startServer = async () => {
     const server = app.listen(PORT, "0.0.0.0", () => {
       console.log(`EduPortal Server running on port ${PORT}`);
       console.log("MongoDB connection initialized");
-      console.log("Multi-School Tenant Middleware enabled");
+      console.log("Dynamic CORS enabled");
+      console.log("Dynamic Multi-School Tenant enabled");
       console.log("Super Admin routes enabled");
     });
 
