@@ -1,4 +1,5 @@
 
+const mongoose = require("mongoose");
 const School = require("../models/School");
 
 // Add New School
@@ -26,11 +27,8 @@ const createSchool = async (req, res) => {
       });
     }
 
-    // Validate school slug
     if (
-      !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(
-        normalizedSlug
-      )
+      !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(normalizedSlug)
     ) {
       return res.status(400).json({
         success: false,
@@ -38,7 +36,6 @@ const createSchool = async (req, res) => {
       });
     }
 
-    // Domain must exactly match the school slug.
     const expectedDomain = `${normalizedSlug}.portalssp.in`;
 
     if (normalizedDomain !== expectedDomain) {
@@ -48,17 +45,9 @@ const createSchool = async (req, res) => {
       });
     }
 
-    // Reserved subdomains cannot be assigned to schools.
     const reservedSlugs = [
-      "www",
-      "api",
-      "admin",
-      "portal",
-      "app",
-      "mail",
-      "support",
-      "cdn",
-      "ftp"
+      "www", "api", "admin", "portal",
+      "app", "mail", "support", "cdn", "ftp"
     ];
 
     if (reservedSlugs.includes(normalizedSlug)) {
@@ -68,7 +57,6 @@ const createSchool = async (req, res) => {
       });
     }
 
-    // Validate plan
     const allowedPlans = ["free", "basic", "premium"];
     const selectedPlan = plan || "free";
 
@@ -79,7 +67,6 @@ const createSchool = async (req, res) => {
       });
     }
 
-    // Check duplicate slug or domain
     const existingSchool = await School.findOne({
       $or: [
         { slug: normalizedSlug },
@@ -94,7 +81,6 @@ const createSchool = async (req, res) => {
       });
     }
 
-    // Create school
     const school = await School.create({
       name: normalizedName,
       slug: normalizedSlug,
@@ -106,14 +92,7 @@ const createSchool = async (req, res) => {
     return res.status(201).json({
       success: true,
       message: "School created successfully",
-      data: {
-        id: school._id,
-        name: school.name,
-        slug: school.slug,
-        domain: school.domain,
-        plan: school.plan,
-        isActive: school.isActive
-      }
+      data: school
     });
 
   } catch (error) {
@@ -133,6 +112,151 @@ const createSchool = async (req, res) => {
   }
 };
 
+// View All Schools
+const getSchools = async (req, res) => {
+  try {
+    const schools = await School.find()
+      .select("name slug domain plan isActive createdAt updatedAt")
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      count: schools.length,
+      data: schools
+    });
+
+  } catch (error) {
+    console.error("Get Schools Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch schools"
+    });
+  }
+};
+
+// Update School Name or Plan
+const updateSchool = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, plan } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid school ID"
+      });
+    }
+
+    const updates = {};
+
+    if (name !== undefined) {
+      if (typeof name !== "string" || name.trim().length < 2) {
+        return res.status(400).json({
+          success: false,
+          message: "School name must have at least 2 characters"
+        });
+      }
+
+      updates.name = name.trim();
+    }
+
+    if (plan !== undefined) {
+      if (!["free", "basic", "premium"].includes(plan)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid school plan"
+        });
+      }
+
+      updates.plan = plan;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "No valid fields provided for update"
+      });
+    }
+
+    const school = await School.findByIdAndUpdate(
+      id,
+      { $set: updates },
+      { new: true, runValidators: true }
+    );
+
+    if (!school) {
+      return res.status(404).json({
+        success: false,
+        message: "School not found"
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "School updated successfully",
+      data: school
+    });
+
+  } catch (error) {
+    console.error("Update School Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update school"
+    });
+  }
+};
+
+// Delete School = Soft Deactivation
+const deleteSchool = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid school ID"
+      });
+    }
+
+    const school = await School.findByIdAndUpdate(
+      id,
+      { $set: { isActive: false } },
+      { new: true }
+    );
+
+    if (!school) {
+      return res.status(404).json({
+        success: false,
+        message: "School not found"
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "School deactivated successfully. Its data has been retained.",
+      data: {
+        id: school._id,
+        name: school.name,
+        domain: school.domain,
+        isActive: school.isActive
+      }
+    });
+
+  } catch (error) {
+    console.error("Delete School Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to deactivate school"
+    });
+  }
+};
+
 module.exports = {
-  createSchool
+  createSchool,
+  getSchools,
+  updateSchool,
+  deleteSchool
 };
