@@ -8,7 +8,15 @@ import ChapterContentHub from "./pages/ChapterContentHub";
 import TeacherVideoManagement from "./pages/TeacherVideoManagement";
 
 import TeacherLogin from "./pages/TeacherLogin";
+import AdminLogin from "./pages/AdminLogin";
+
 import TeacherDashboard from "./pages/TeacherDashboard";
+import AdminDashboard from "./pages/AdminDashboard";
+
+import CreateTeacher from "./pages/CreateTeacher";
+import ViewTeachers from "./pages/ViewTeachers";
+import UpdateTeacher from "./pages/UpdateTeacher";
+import DeleteTeacher from "./pages/DeleteTeacher";
 
 import StudentRegistration from "./components/StudentRegistration";
 import StudentLogin from "./components/StudentLogin";
@@ -16,7 +24,6 @@ import StudentDashboard from "./pages/StudentDashboard";
 
 import "./App.css";
 
-// Identify school using current subdomain
 const getSchoolName = () => {
   const hostname = window.location.hostname.toLowerCase();
 
@@ -59,10 +66,12 @@ function App() {
     }
   });
 
+  const [admin, setAdmin] = useState(
+    savedUser?.role === "admin" ? savedUser : null
+  );
+
   const [teacher, setTeacher] = useState(
-    savedUser && ["teacher", "admin"].includes(savedUser.role)
-      ? savedUser
-      : null
+    savedUser?.role === "teacher" ? savedUser : null
   );
 
   const [student, setStudent] = useState(
@@ -72,12 +81,12 @@ function App() {
   const [step, setStep] = useState(() => {
     if (!savedUser) return "home";
 
-    return savedUser.role === "student"
-      ? "student-dashboard"
-      : "teacher-dashboard";
+    if (savedUser.role === "admin") return "admin-dashboard";
+    if (savedUser.role === "teacher") return "teacher-dashboard";
+
+    return "student-dashboard";
   });
 
-  // Current Page
   const getCurrentPage = () => ({
     step,
     selectedClass,
@@ -86,7 +95,6 @@ function App() {
     selectedChapter
   });
 
-  // Restore Page
   const restorePage = (page) => {
     setStep(page.step);
     setSelectedClass(page.selectedClass);
@@ -95,7 +103,6 @@ function App() {
     setSelectedChapter(page.selectedChapter);
   };
 
-  // Navigation
   const navigate = (nextStep, changes = {}) => {
     const currentPage = getCurrentPage();
 
@@ -109,10 +116,13 @@ function App() {
     restorePage(nextPage);
   };
 
-  // Back
   const handleBack = () => {
     if (history.length === 0) {
-      setStep(student ? "student-dashboard" : "home");
+      if (admin) setStep("admin-dashboard");
+      else if (teacher) setStep("teacher-dashboard");
+      else if (student) setStep("student-dashboard");
+      else setStep("home");
+
       return;
     }
 
@@ -122,7 +132,6 @@ function App() {
     restorePage(previousPage);
   };
 
-  // Home
   const handleHome = () => {
     setHistory([]);
     setSelectedClass(null);
@@ -130,42 +139,89 @@ function App() {
     setSelectedSubject(null);
     setSelectedChapter(null);
 
-    setStep(student ? "student-dashboard" : "home");
+    if (admin) setStep("admin-dashboard");
+    else if (teacher) setStep("teacher-dashboard");
+    else if (student) setStep("student-dashboard");
+    else setStep("home");
   };
 
-  // Teacher Login
   const handleTeacherLogin = (user) => {
+    if (user.role !== "teacher") return;
+
+    sessionStorage.setItem("eduportal_user", JSON.stringify(user));
+
     setTeacher(user);
+    setAdmin(null);
     setStudent(null);
     setHistory([]);
     setStep("teacher-dashboard");
   };
 
-  // Student Login
+  const handleAdminLogin = (user) => {
+    if (user.role !== "admin") return;
+
+    sessionStorage.setItem("eduportal_user", JSON.stringify(user));
+
+    setAdmin(user);
+    setTeacher(null);
+    setStudent(null);
+    setHistory([]);
+    setStep("admin-dashboard");
+  };
+
   const handleStudentLogin = (user) => {
     setStudent(user);
     setTeacher(null);
+    setAdmin(null);
     setHistory([]);
     setStep("student-dashboard");
   };
 
-  // Teacher Logout
+  const handleAdminAction = (action) => {
+    const actionSteps = {
+      "create-teacher": "create-teacher",
+      "view-teachers": "view-teachers",
+      "update-teacher": "update-teacher",
+      "delete-teacher": "delete-teacher"
+    };
+
+    if (actionSteps[action]) {
+      setStep(actionSteps[action]);
+      return;
+    }
+
+    alert("यह सुविधा अभी विकसित की जानी है।");
+  };
+
+  const handleAdminLogout = () => {
+    sessionStorage.removeItem("eduportal_token");
+    sessionStorage.removeItem("eduportal_user");
+
+    setAdmin(null);
+    setTeacher(null);
+    setStudent(null);
+    setHistory([]);
+    setStep("home");
+  };
+
   const handleTeacherLogout = () => {
     sessionStorage.removeItem("eduportal_token");
     sessionStorage.removeItem("eduportal_user");
 
     setTeacher(null);
+    setAdmin(null);
     setStudent(null);
-    handleHome();
+    setHistory([]);
+    setStep("home");
   };
 
-  // Student Logout
   const handleStudentLogout = () => {
     sessionStorage.removeItem("eduportal_token");
     sessionStorage.removeItem("eduportal_user");
 
     setStudent(null);
     setTeacher(null);
+    setAdmin(null);
     setHistory([]);
     setStep("home");
   };
@@ -173,24 +229,26 @@ function App() {
   return (
     <div className="app">
 
-      {/* School Home Page */}
+      {/* School Home */}
       {step === "home" && (
         <main className="container">
           <div className="school-home">
             <div className="school-logo">
-              <span role="img" aria-label="School">
-                🏫
-              </span>
+              <span role="img" aria-label="School">🏫</span>
             </div>
 
             <h1>{schoolName}</h1>
             <h2>EduPortal</h2>
 
-            <p>
-              Welcome to the School Learning Portal
-            </p>
+            <p>Welcome to the School Learning Portal</p>
 
             <div className="school-login-options">
+              <button
+                className="login-button"
+                onClick={() => setStep("admin-login")}
+              >
+                Admin Login
+              </button>
 
               <button
                 className="login-button"
@@ -212,10 +270,20 @@ function App() {
               >
                 Student Registration
               </button>
-
             </div>
           </div>
         </main>
+      )}
+
+      {/* Admin Login */}
+      {step === "admin-login" && (
+        <div>
+          <button onClick={() => setStep("home")}>
+            ← Back to Home
+          </button>
+
+          <AdminLogin onLogin={handleAdminLogin} />
+        </div>
       )}
 
       {/* Teacher Login */}
@@ -254,6 +322,47 @@ function App() {
             onRegistered={handleStudentLogin}
           />
         </div>
+      )}
+
+      {/* Admin Dashboard */}
+      {step === "admin-dashboard" && admin && (
+        <AdminDashboard
+          admin={admin}
+          onLogout={handleAdminLogout}
+          onAction={handleAdminAction}
+        />
+      )}
+
+      {/* Add Teacher */}
+      {step === "create-teacher" && (
+        <CreateTeacher
+          onBack={() => setStep("admin-dashboard")}
+          onHome={() => setStep("admin-dashboard")}
+        />
+      )}
+
+      {/* View Teachers */}
+      {step === "view-teachers" && (
+        <ViewTeachers
+          onBack={() => setStep("admin-dashboard")}
+          onHome={() => setStep("admin-dashboard")}
+        />
+      )}
+
+      {/* Update Teacher */}
+      {step === "update-teacher" && (
+        <UpdateTeacher
+          onBack={() => setStep("admin-dashboard")}
+          onHome={() => setStep("admin-dashboard")}
+        />
+      )}
+
+      {/* Delete Teacher */}
+      {step === "delete-teacher" && (
+        <DeleteTeacher
+          onBack={() => setStep("admin-dashboard")}
+          onHome={() => setStep("admin-dashboard")}
+        />
       )}
 
       {/* Teacher Dashboard */}
