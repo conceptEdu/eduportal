@@ -13,6 +13,7 @@ function SuperAdminDashboard({ admin, onLogout, onAction }) {
     schools: {
       title: "Schools Management",
       actions: [
+        { label: "📋 View Schools", action: "view-schools" },
         { label: "➕ Add School", action: "add-school" },
         { label: "🗑️ Delete School", action: "delete-school" },
         { label: "✏️ Update School", action: "update-school" }
