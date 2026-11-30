@@ -1,62 +1,73 @@
 
 const School = require("../models/School");
 
-const ALLOWED_DOMAINS = [
-  "knhs.portalssp.in",
-  "phskandsar.portalssp.in"
-];
+const getSchoolHostname = (req) => {
+  const origin = req.get("origin");
+  const schoolDomainHeader = req.get("x-school-domain");
+
+  let hostname;
+
+  if (origin) {
+    let url;
+
+    try {
+      url = new URL(origin);
+    } catch {
+      return {
+        error: "Invalid school origin.",
+        status: 400
+      };
+    }
+
+    if (
+      process.env.NODE_ENV === "production" &&
+      url.protocol !== "https:"
+    ) {
+      return {
+        error: "HTTPS origin is required.",
+        status: 400
+      };
+    }
+
+    hostname = url.hostname.toLowerCase();
+  } else if (schoolDomainHeader) {
+    hostname = schoolDomainHeader.trim().toLowerCase();
+  } else {
+    return {
+      error: "School origin or X-School-Domain is required.",
+      status: 400
+    };
+  }
+
+  // Only one-level school subdomains are allowed.
+  // Example: knhs.portalssp.in
+  const validSchoolDomain =
+    /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.portalssp\.in$/;
+
+  if (!validSchoolDomain.test(hostname)) {
+    return {
+      error: "Unauthorized school domain.",
+      status: 403
+    };
+  }
+
+  return { hostname };
+};
 
 const tenantMiddleware = async (req, res, next) => {
   try {
-    const origin = req.get("origin");
-    const schoolDomainHeader = req.get("x-school-domain");
+    const result = getSchoolHostname(req);
 
-    let hostname;
-
-    // Browser request: identify school from Origin
-    if (origin) {
-      let url;
-
-      try {
-        url = new URL(origin);
-      } catch {
-        return res.status(400).json({
-          success: false,
-          message: "Invalid school origin."
-        });
-      }
-
-      if (
-        process.env.NODE_ENV === "production" &&
-        url.protocol !== "https:"
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "HTTPS origin is required."
-        });
-      }
-
-      hostname = url.hostname.toLowerCase();
-    } 
-    // Postman / API testing: use explicit school domain
-    else if (schoolDomainHeader) {
-      hostname = schoolDomainHeader.trim().toLowerCase();
-    } else {
-      return res.status(400).json({
+    if (result.error) {
+      return res.status(result.status).json({
         success: false,
-        message: "School origin or X-School-Domain is required."
+        message: result.error
       });
     }
 
-    if (!ALLOWED_DOMAINS.includes(hostname)) {
-      return res.status(403).json({
-        success: false,
-        message: "Unauthorized school domain."
-      });
-    }
-
+    // Find school dynamically from MongoDB.
     const school = await School.findOne({
-      domain: hostname,
+      domain: result.hostname,
       isActive: true
     });
 
@@ -67,10 +78,12 @@ const tenantMiddleware = async (req, res, next) => {
       });
     }
 
+    // Attach verified tenant information.
     req.school = school;
     req.schoolId = school._id;
 
     next();
+
   } catch (error) {
     console.error("Tenant Middleware Error:", error);
 
