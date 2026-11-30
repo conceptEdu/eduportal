@@ -1,3 +1,4 @@
+
 const express = require("express");
 const router = express.Router();
 
@@ -21,6 +22,11 @@ const {
   loginStudent
 } = require("../controllers/authController");
 
+const {
+  getTeachers,
+  updateTeacher,
+  deleteTeacher
+} = require("../controllers/teacherController");
 
 const { protect } = require("../middlewares/authMiddleware");
 const { authorize } = require("../middlewares/roleMiddleware");
@@ -39,12 +45,36 @@ router.get("/test", (req, res) => {
   });
 });
 
-// Create Teacher
+// Create Teacher - Admin only
 router.post(
   "/create-teacher",
   protect,
   authorize("admin"),
   createTeacher
+);
+
+// View Teachers - Admin only
+router.get(
+  "/teachers",
+  protect,
+  authorize("admin"),
+  getTeachers
+);
+
+// Update Teacher - Admin only
+router.put(
+  "/teachers/:teacherId",
+  protect,
+  authorize("admin"),
+  updateTeacher
+);
+
+// Delete Teacher - Admin only
+router.delete(
+  "/teachers/:teacherId",
+  protect,
+  authorize("admin"),
+  deleteTeacher
 );
 
 // Create Student Admission
@@ -86,11 +116,10 @@ router.post(
   verifyStudentAdmission
 );
 
-// Student Registration after Firebase OTP Verification
+// Student Registration
 router.post(
   "/student/register",
   registerStudent
 );
 
 module.exports = router;
-
