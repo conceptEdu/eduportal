@@ -4,44 +4,147 @@ import axios from "axios";
 
 const API_URL = "https://eduportal-backend-5ju8.onrender.com/api";
 
-function ViewSchools({ onBack }) {
+function ViewSchools({ onBack, mode = "view" }) {
   const [schools, setSchools] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [page, setPage] = useState(1);
+  const [selectedSchool, setSelectedSchool] = useState(null);
+  const [schoolName, setSchoolName] = useState("");
+  const [plan, setPlan] = useState("free");
+  const [saving, setSaving] = useState(false);
 
   const pageSize = 5;
 
-  useEffect(() => {
-    const fetchSchools = async () => {
-      try {
-        setLoading(true);
-        setError("");
+  const fetchSchools = async () => {
+    try {
+      setLoading(true);
+      setError("");
 
-        const token = sessionStorage.getItem("superadmin_token");
+      const token = sessionStorage.getItem("superadmin_token");
 
-        const response = await axios.get(
-          `${API_URL}/super-admin/schools`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`
-            }
+      const response = await axios.get(
+        `${API_URL}/super-admin/schools`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
           }
-        );
+        }
+      );
 
-        setSchools(response.data.data || []);
-      } catch (err) {
-        setError(
-          err.response?.data?.message ||
-          "Unable to load schools."
-        );
-      } finally {
-        setLoading(false);
-      }
-    };
+      setSchools(response.data.data || []);
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+        "Unable to load schools."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
+  useEffect(() => {
     fetchSchools();
   }, []);
+
+  const startUpdate = (school) => {
+    setSelectedSchool(school);
+    setSchoolName(school.name);
+    setPlan(school.plan || "free");
+    setMessage("");
+    setError("");
+  };
+
+  const cancelUpdate = () => {
+    setSelectedSchool(null);
+    setSchoolName("");
+    setPlan("free");
+  };
+
+  const handleUpdate = async (event) => {
+    event.preventDefault();
+
+    if (!selectedSchool) return;
+
+    if (schoolName.trim().length < 2) {
+      setError("School name कम से कम 2 characters का होना चाहिए।");
+      return;
+    }
+
+    try {
+      setSaving(true);
+      setError("");
+      setMessage("");
+
+      const token = sessionStorage.getItem("superadmin_token");
+
+      const response = await axios.put(
+        `${API_URL}/super-admin/schools/${selectedSchool._id}`,
+        {
+          name: schoolName.trim(),
+          plan
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+
+      setMessage(
+        response.data.message || "School updated successfully."
+      );
+
+      setSelectedSchool(null);
+      await fetchSchools();
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+        "Unable to update school."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeactivate = async (school) => {
+    const confirmed = window.confirm(
+      `क्या आप "${school.name}" को Deactivate करना चाहते हैं? स्कूल का डेटा सुरक्षित रहेगा।`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setSaving(true);
+      setError("");
+      setMessage("");
+
+      const token = sessionStorage.getItem("superadmin_token");
+
+      const response = await axios.delete(
+        `${API_URL}/super-admin/schools/${school._id}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+
+      setMessage(
+        response.data.message || "School deactivated successfully."
+      );
+
+      await fetchSchools();
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+        "Unable to deactivate school."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const totalPages = Math.max(
     1,
@@ -55,10 +158,17 @@ function ViewSchools({ onBack }) {
     startIndex + pageSize
   );
 
+  const heading =
+    mode === "update"
+      ? "Update School"
+      : mode === "delete"
+      ? "Deactivate School"
+      : "Registered Schools";
+
   return (
     <main style={styles.container}>
       <section style={styles.content}>
-        <h1 style={styles.heading}>Registered Schools</h1>
+        <h1 style={styles.heading}>{heading}</h1>
 
         <p style={styles.subtitle}>
           Total Schools: {schools.length}
@@ -74,13 +184,19 @@ function ViewSchools({ onBack }) {
           </p>
         )}
 
-        {!loading && !error && schools.length === 0 && (
+        {message && (
+          <p style={styles.success} role="status">
+            {message}
+          </p>
+        )}
+
+        {!loading && schools.length === 0 && !error && (
           <p style={styles.info}>
             No schools registered yet.
           </p>
         )}
 
-        {!loading && !error && visibleSchools.map((school) => (
+        {!loading && visibleSchools.map((school) => (
           <article key={school._id} style={styles.school}>
             <h2 style={styles.schoolName}>
               {school.name}
@@ -109,10 +225,83 @@ function ViewSchools({ onBack }) {
             >
               {school.isActive ? "Active" : "Inactive"}
             </span>
+
+            {mode === "update" && school.isActive && (
+              <button
+                type="button"
+                style={styles.updateButton}
+                disabled={saving}
+                onClick={() => startUpdate(school)}
+              >
+                ✏️ Update This School
+              </button>
+            )}
+
+            {mode === "delete" && school.isActive && (
+              <button
+                type="button"
+                style={styles.deleteButton}
+                disabled={saving}
+                onClick={() => handleDeactivate(school)}
+              >
+                Deactivate School
+              </button>
+            )}
           </article>
         ))}
 
-        {!loading && !error && schools.length > 0 && (
+        {selectedSchool && mode === "update" && (
+          <form onSubmit={handleUpdate} style={styles.form}>
+            <h2 style={styles.formHeading}>
+              Edit School Details
+            </h2>
+
+            <label style={styles.label}>
+              School Name
+            </label>
+
+            <input
+              style={styles.input}
+              value={schoolName}
+              onChange={(event) => setSchoolName(event.target.value)}
+              required
+              minLength={2}
+            />
+
+            <label style={styles.label}>
+              Subscription Plan
+            </label>
+
+            <select
+              style={styles.input}
+              value={plan}
+              onChange={(event) => setPlan(event.target.value)}
+            >
+              <option value="free">Free</option>
+              <option value="basic">Basic</option>
+              <option value="premium">Premium</option>
+            </select>
+
+            <button
+              type="submit"
+              style={styles.updateButton}
+              disabled={saving}
+            >
+              {saving ? "Saving..." : "Save Changes"}
+            </button>
+
+            <button
+              type="button"
+              style={styles.backButton}
+              onClick={cancelUpdate}
+              disabled={saving}
+            >
+              Cancel
+            </button>
+          </form>
+        )}
+
+        {!loading && schools.length > 0 && (
           <div style={styles.pagination}>
             <button
               style={styles.pageButton}
@@ -194,6 +383,33 @@ const styles = {
     fontWeight: "600",
     marginTop: "5px"
   },
+  form: {
+    padding: "16px",
+    marginTop: "18px",
+    background: "#ffffff",
+    border: "1px solid #cbd5e1",
+    borderRadius: "10px"
+  },
+  formHeading: {
+    fontSize: "18px",
+    color: "#1e293b"
+  },
+  label: {
+    display: "block",
+    marginTop: "14px",
+    marginBottom: "6px",
+    color: "#334155",
+    fontWeight: "600"
+  },
+  input: {
+    width: "100%",
+    minHeight: "46px",
+    padding: "10px",
+    boxSizing: "border-box",
+    border: "1px solid #cbd5e1",
+    borderRadius: "8px",
+    fontSize: "15px"
+  },
   pagination: {
     display: "flex",
     justifyContent: "space-between",
@@ -213,14 +429,38 @@ const styles = {
     fontSize: "14px",
     color: "#334155"
   },
-  backButton: {
+  updateButton: {
     width: "100%",
     minHeight: "46px",
-    marginTop: "12px",
+    marginTop: "14px",
     border: "none",
     borderRadius: "8px",
     background: "#1d4ed8",
     color: "#ffffff",
+    fontSize: "15px",
+    fontWeight: "600",
+    cursor: "pointer"
+  },
+  deleteButton: {
+    width: "100%",
+    minHeight: "46px",
+    marginTop: "14px",
+    border: "none",
+    borderRadius: "8px",
+    background: "#dc2626",
+    color: "#ffffff",
+    fontSize: "15px",
+    fontWeight: "600",
+    cursor: "pointer"
+  },
+  backButton: {
+    width: "100%",
+    minHeight: "46px",
+    marginTop: "12px",
+    border: "1px solid #cbd5e1",
+    borderRadius: "8px",
+    background: "#ffffff",
+    color: "#1e293b",
     fontSize: "15px",
     fontWeight: "600",
     cursor: "pointer"
@@ -236,6 +476,12 @@ const styles = {
     background: "#fee2e2",
     borderRadius: "8px",
     color: "#991b1b"
+  },
+  success: {
+    padding: "12px",
+    background: "#dcfce7",
+    borderRadius: "8px",
+    color: "#166534"
   }
 };
 
