@@ -12,14 +12,14 @@ const studentAdmissionSchema = new mongoose.Schema(
 
     admissionNumber: {
       type: String,
-      required: true,
+      required: [true, "Admission number is required"],
       trim: true,
       uppercase: true
     },
 
     studentName: {
       type: String,
-      required: true,
+      required: [true, "Student name is required"],
       trim: true,
       minlength: 2,
       maxlength: 100
@@ -28,13 +28,13 @@ const studentAdmissionSchema = new mongoose.Schema(
     classId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Class",
-      required: true
+      required: [true, "Class is required"]
     },
 
     sectionId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Section",
-      default: null
+      required: [true, "Section is required"]
     },
 
     streamId: {
@@ -56,7 +56,8 @@ const studentAdmissionSchema = new mongoose.Schema(
 
     failedAttempts: {
       type: Number,
-      default: 0
+      default: 0,
+      min: 0
     },
 
     lockedUntil: {
@@ -91,13 +92,18 @@ const studentAdmissionSchema = new mongoose.Schema(
   }
 );
 
-// Admission Number unique within each school
+// Admission number must be unique within each school.
 studentAdmissionSchema.index(
-  { schoolId: 1, admissionNumber: 1 },
-  { unique: true }
+  {
+    schoolId: 1,
+    admissionNumber: 1
+  },
+  {
+    unique: true
+  }
 );
 
-// School-wise admission search
+// School-wise admission search.
 studentAdmissionSchema.index({
   schoolId: 1,
   isActive: 1,
