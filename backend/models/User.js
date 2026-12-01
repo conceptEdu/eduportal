@@ -39,7 +39,10 @@ const userSchema = new mongoose.Schema(
       match: [
         /^[0-9]{10}$/,
         "Enter a valid 10-digit mobile number"
-      ]
+      ],
+      required: function () {
+        return this.role === "student";
+      }
     },
 
     password: {
@@ -51,18 +54,25 @@ const userSchema = new mongoose.Schema(
     role: {
       type: String,
       enum: ["student", "teacher", "admin"],
-      default: "student"
+      default: "student",
+      required: true
     },
 
     classId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Class",
+      required: function () {
+        return this.role === "student";
+      },
       default: null
     },
 
     sectionId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Section",
+      required: function () {
+        return this.role === "student";
+      },
       default: null
     },
 
@@ -120,6 +130,7 @@ userSchema.index({
   schoolId: 1,
   role: 1,
   classId: 1,
+  sectionId: 1,
   streamId: 1
 });
 
