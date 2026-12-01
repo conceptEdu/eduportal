@@ -18,6 +18,50 @@ const getSchoolId = (req) => {
   return req.schoolId;
 };
 
+// Normalize import headers
+const normalizeHeader = (header) => {
+  return String(header || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+};
+
+// Normalize Excel, CSV and Google Sheet rows
+const normalizeImportRow = (row) => {
+  const normalized = {};
+
+  Object.entries(row || {}).forEach(([key, value]) => {
+    normalized[normalizeHeader(key)] = value;
+  });
+
+  return {
+    AdmissionNumber: String(
+      normalized.admissionnumber ?? ""
+    ).trim(),
+
+    StudentName: String(
+      normalized.studentname ?? ""
+    ).trim(),
+
+    Class: String(
+      normalized.class ?? ""
+    ).trim(),
+
+    Section: String(
+      normalized.section ?? ""
+    ).trim(),
+
+    Stream: String(
+      normalized.stream ?? ""
+    ).trim()
+  };
+};
+
+// Escape regular expression
+const escapeRegex = (value) => {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+};
+
 // Create single student admission
 const createStudentAdmission = async (req, res) => {
   try {
@@ -44,6 +88,13 @@ const createStudentAdmission = async (req, res) => {
 
     const normalizedStudentName = String(studentName).trim();
 
+    if (!normalizedAdmissionNumber) {
+      return res.status(400).json({
+        success: false,
+        message: "Admission Number is required"
+      });
+    }
+
     if (
       normalizedStudentName.length < 2 ||
       normalizedStudentName.length > 100
@@ -68,7 +119,7 @@ const createStudentAdmission = async (req, res) => {
       });
     }
 
-    // Validate section within the same school and class
+    // Section is mandatory
     if (!sectionId) {
       return res.status(400).json({
         success: false,
@@ -76,6 +127,7 @@ const createStudentAdmission = async (req, res) => {
       });
     }
 
+    // Section must belong to selected school and class
     const selectedSection = await Section.findOne({
       _id: sectionId,
       schoolId,
@@ -193,7 +245,7 @@ const createStudentAdmission = async (req, res) => {
   }
 };
 
-// Google Sheet URL se Spreadsheet ID nikalein
+// Extract Spreadsheet ID from Google Sheets URL
 const getSpreadsheetId = (url) => {
   if (typeof url !== "string") {
     throw new Error("Google Sheets URL is required");
@@ -210,12 +262,20 @@ const getSpreadsheetId = (url) => {
   return match[1];
 };
 
-// Excel / CSV Buffer read karein
+// Read Excel / CSV buffer
 const readUploadedFile = (buffer) => {
+  if (!buffer || !Buffer.isBuffer(buffer)) {
+    throw new Error("Invalid uploaded file");
+  }
+
   const workbook = xlsx.read(buffer, {
     type: "buffer",
     cellDates: false
   });
+
+  if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
+    throw new Error("File does not contain a worksheet");
+  }
 
   const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
 
@@ -229,11 +289,11 @@ const readUploadedFile = (buffer) => {
   });
 };
 
-// Google Sheets se rows read karein
+// Read Google Sheets rows
 const readGoogleSheet = async (
   url,
   accessType,
-  range = "Sheet1!A:D"
+  range = "Sheet1!A:E"
 ) => {
   const spreadsheetId = getSpreadsheetId(url);
 
@@ -295,7 +355,7 @@ const readGoogleSheet = async (
   });
 };
 
-// Common Import Function
+// Common Bulk Import Function
 const importStudentRows = async (rows, req, res) => {
   const schoolId = getSchoolId(req);
 
@@ -317,29 +377,26 @@ const importStudentRows = async (rows, req, res) => {
   const seenAdmissionNumbers = new Set();
 
   for (let index = 0; index < rows.length; index++) {
-    const row = rows[index];
     const rowNumber = index + 2;
+    const row = normalizeImportRow(rows[index]);
 
     try {
-      const admissionNumber = String(
-        row.AdmissionNumber || ""
-      ).trim().toUpperCase();
+      const admissionNumber = row.AdmissionNumber
+        .toUpperCase();
 
-      const studentName = String(
-        row.StudentName || ""
-      ).trim();
+      const studentName = row.StudentName;
+      const classValue = row.Class;
+      const sectionValue = row.Section;
+      const streamValue = row.Stream;
 
-      const classValue = String(
-        row.Class || ""
-      ).trim();
-
-      const streamValue = String(
-        row.Stream || ""
-      ).trim();
-
-      if (!admissionNumber || !studentName || !classValue) {
+      if (
+        !admissionNumber ||
+        !studentName ||
+        !classValue ||
+        !sectionValue
+      ) {
         throw new Error(
-          "AdmissionNumber, StudentName and Class are required"
+          "AdmissionNumber, StudentName, Class and Section are required"
         );
       }
 
@@ -355,7 +412,7 @@ const importStudentRows = async (rows, req, res) => {
 
       seenAdmissionNumbers.add(admissionNumber);
 
-      // Check duplicate only within this school
+      // Check duplicate within this school
       const existing = await StudentAdmission.findOne({
         schoolId,
         admissionNumber
@@ -379,7 +436,7 @@ const importStudentRows = async (rows, req, res) => {
         throw new Error("Invalid Class");
       }
 
-      // Find class within this school
+      // Find active class within this school
       const selectedClass = await Class.findOne({
         schoolId,
         classNumber,
@@ -390,6 +447,23 @@ const importStudentRows = async (rows, req, res) => {
         throw new Error("Class not found or inactive");
       }
 
+      // Section must belong to selected school and class
+      const escapedSection = escapeRegex(sectionValue);
+
+      const selectedSection = await Section.findOne({
+        schoolId,
+        classId: selectedClass._id,
+        name: new RegExp(`^${escapedSection}$`, "i"),
+        isActive: true
+      });
+
+      if (!selectedSection) {
+        throw new Error(
+          "Invalid or inactive Section for selected Class"
+        );
+      }
+
+      // Validate stream
       let selectedStream = null;
 
       if (selectedClass.hasStreams) {
@@ -397,10 +471,7 @@ const importStudentRows = async (rows, req, res) => {
           throw new Error("Stream is required for this class");
         }
 
-        const escapedStream = streamValue.replace(
-          /[.*+?^${}()|[\]\\]/g,
-          "\\$&"
-        );
+        const escapedStream = escapeRegex(streamValue);
 
         selectedStream = await Stream.findOne({
           schoolId,
@@ -417,6 +488,7 @@ const importStudentRows = async (rows, req, res) => {
         throw new Error("Stream is not applicable for this class");
       }
 
+      // Generate secure PIN
       const registrationPIN = crypto
         .randomInt(100000, 1000000)
         .toString();
@@ -426,12 +498,13 @@ const importStudentRows = async (rows, req, res) => {
         12
       );
 
+      // Save actual Section ObjectId
       const admission = await StudentAdmission.create({
         schoolId,
         admissionNumber,
         studentName,
         classId: selectedClass._id,
-        sectionId: null,
+        sectionId: selectedSection._id,
         streamId: selectedStream?._id || null,
         registrationPinHash,
         pinExpiresAt: new Date(
@@ -445,6 +518,9 @@ const importStudentRows = async (rows, req, res) => {
         status: "success",
         admissionNumber: admission.admissionNumber,
         studentName: admission.studentName,
+        class: selectedClass.name,
+        section: selectedSection.name,
+        stream: selectedStream?.name || null,
         registrationPIN
       });
 
@@ -452,10 +528,10 @@ const importStudentRows = async (rows, req, res) => {
       results.push({
         row: rowNumber,
         status: "failed",
-        admissionNumber: String(
-          row.AdmissionNumber || ""
-        ),
-        message: error.message
+        admissionNumber: row.AdmissionNumber,
+        message: error.code === 11000
+          ? "Admission Number already exists in this school"
+          : error.message
       });
     }
   }
@@ -519,7 +595,7 @@ const importStudentAdmissionsSheet = async (req, res) => {
     const rows = await readGoogleSheet(
       url,
       accessType,
-      range || "Sheet1!A:D"
+      range || "Sheet1!A:E"
     );
 
     return await importStudentRows(rows, req, res);
@@ -560,16 +636,22 @@ const importStudentAdmissionsPaste = async (req, res) => {
       });
     }
 
+    if (lines.length - 1 > 1500) {
+      return res.status(400).json({
+        success: false,
+        message: "Maximum 1500 records allowed per import"
+      });
+    }
+
     const headers = lines[0]
       .split("\t")
-      .map((header) =>
-        header.trim().toLowerCase().replace(/[\s_]/g, "")
-      );
+      .map(normalizeHeader);
 
     const requiredHeaders = [
       "admissionnumber",
       "studentname",
-      "class"
+      "class",
+      "section"
     ];
 
     const missingHeaders = requiredHeaders.filter(
@@ -579,7 +661,8 @@ const importStudentAdmissionsPaste = async (req, res) => {
     if (missingHeaders.length > 0) {
       return res.status(400).json({
         success: false,
-        message: "Required columns: AdmissionNumber, StudentName, Class"
+        message:
+          "Required columns: AdmissionNumber, StudentName, Class, Section"
       });
     }
 
@@ -595,6 +678,7 @@ const importStudentAdmissionsPaste = async (req, res) => {
         AdmissionNumber: item.admissionnumber || "",
         StudentName: item.studentname || "",
         Class: item.class || "",
+        Section: item.section || "",
         Stream: item.stream || ""
       };
     });
