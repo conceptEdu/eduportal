@@ -77,36 +77,36 @@ router.delete(
   deleteTeacher
 );
 
-// Create Student Admission
+// Create Student Admission - Admin only
 router.post(
   "/create-student-admission",
   protect,
-  authorize("admin", "teacher"),
+  authorize("admin"),
   createStudentAdmission
 );
 
-// Excel / CSV Bulk Import
+// Excel / CSV Bulk Import - Admin only
 router.post(
   "/bulk-student-admission/file",
   protect,
-  authorize("admin", "teacher"),
+  authorize("admin"),
   upload.single("file"),
   importStudentAdmissionsFile
 );
 
-// Google Sheets Bulk Import
+// Google Sheets Bulk Import - Admin only
 router.post(
   "/bulk-student-admission/sheet",
   protect,
-  authorize("admin", "teacher"),
+  authorize("admin"),
   importStudentAdmissionsSheet
 );
 
-// Copy-Paste Bulk Import
+// Copy-Paste Bulk Import - Admin only
 router.post(
   "/bulk-student-admission/paste",
   protect,
-  authorize("admin", "teacher"),
+  authorize("admin"),
   importStudentAdmissionsPaste
 );
 
