@@ -62,13 +62,14 @@ function AdminDashboard({ admin, onLogout, onAction }) {
     }
   };
 
+  const handleBack = () => {
+    setSection("main");
+  };
+
   if (section === "teacher") {
     return (
       <main style={styles.container}>
-        <button
-          style={styles.button}
-          onClick={() => setSection("main")}
-        >
+        <button style={styles.button} onClick={handleBack}>
           ← Back to Dashboard
         </button>
 
@@ -108,10 +109,7 @@ function AdminDashboard({ admin, onLogout, onAction }) {
   if (section === "clerk") {
     return (
       <main style={styles.container}>
-        <button
-          style={styles.button}
-          onClick={() => setSection("main")}
-        >
+        <button style={styles.button} onClick={handleBack}>
           ← Back to Dashboard
         </button>
 
@@ -152,6 +150,46 @@ function AdminDashboard({ admin, onLogout, onAction }) {
     );
   }
 
+  if (section === "students") {
+    return (
+      <main style={styles.container}>
+        <button style={styles.button} onClick={handleBack}>
+          ← Back to Dashboard
+        </button>
+
+        <h2 style={styles.heading}>Manage Students</h2>
+
+        <button
+          style={styles.button}
+          onClick={() => openAction("add-student")}
+        >
+          I. Add Student
+        </button>
+
+        <button
+          style={styles.button}
+          onClick={() => openAction("view-students")}
+        >
+          II. View Students
+        </button>
+
+        <button
+          style={styles.button}
+          onClick={() => openAction("update-student")}
+        >
+          III. Update Student
+        </button>
+
+        <button
+          style={styles.button}
+          onClick={() => openAction("delete-student")}
+        >
+          IV. Delete Student
+        </button>
+      </main>
+    );
+  }
+
   return (
     <main style={styles.container}>
       <h1 style={styles.heading}>Admin Dashboard</h1>
@@ -187,7 +225,7 @@ function AdminDashboard({ admin, onLogout, onAction }) {
 
         <button
           style={styles.button}
-          onClick={() => openAction("manage-students")}
+          onClick={() => setSection("students")}
         >
           Manage Students →
         </button>
