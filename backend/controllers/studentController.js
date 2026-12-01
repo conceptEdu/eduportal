@@ -34,6 +34,48 @@ const normalizeRecordType = (value) => {
   return null;
 };
 
+const getPagination = (query) => {
+  const page = Number(query.page || 1);
+  const limit = Number(query.limit || 50);
+
+  if (
+    !Number.isInteger(page) ||
+    page < 1 ||
+    page > 1000000
+  ) {
+    throw new Error("Invalid page number");
+  }
+
+  if (
+    !Number.isInteger(limit) ||
+    limit < 1 ||
+    limit > 100
+  ) {
+    throw new Error("Limit must be between 1 and 100");
+  }
+
+  return { page, limit };
+};
+
+const getStatusFilter = (status) => {
+  const value = status || "active";
+
+  if (!["active", "inactive", "all"].includes(value)) {
+    throw new Error(
+      "Invalid status. Use active, inactive or all"
+    );
+  }
+
+  return value;
+};
+
+const getActiveFilter = (status) => {
+  if (status === "active") return true;
+  if (status === "inactive") return false;
+
+  return null;
+};
+
 // ==========================================
 // VALIDATE CLASS, SECTION AND STREAM
 // ==========================================
@@ -81,7 +123,9 @@ const validateAcademicPlacement = async (
   const selectedSection = await sectionQuery;
 
   if (!selectedSection) {
-    throw new Error("Invalid or inactive section for selected class");
+    throw new Error(
+      "Invalid or inactive section for selected class"
+    );
   }
 
   let selectedStream = null;
@@ -103,10 +147,14 @@ const validateAcademicPlacement = async (
     selectedStream = await streamQuery;
 
     if (!selectedStream) {
-      throw new Error("Invalid or inactive stream for selected class");
+      throw new Error(
+        "Invalid or inactive stream for selected class"
+      );
     }
   } else if (streamId) {
-    throw new Error("Stream is not applicable for this class");
+    throw new Error(
+      "Stream is not applicable for this class"
+    );
   }
 
   return {
@@ -117,113 +165,309 @@ const validateAcademicPlacement = async (
 };
 
 // ==========================================
-// FETCH COMBINED STUDENTS
+// BUILD STUDENT FILTER
+// ==========================================
+
+const buildStudentFilter = ({
+  schoolId,
+  status,
+  classId,
+  sectionId,
+  streamId,
+  search,
+  assignedSections = null,
+  recordType
+}) => {
+  const filter = {
+    schoolId
+  };
+
+  if (recordType === "registered") {
+    filter.role = "student";
+  } else {
+    filter.isClaimed = false;
+  }
+
+  const activeValue = getActiveFilter(status);
+
+  if (activeValue !== null) {
+    filter.isActive = activeValue;
+  }
+
+  if (classId) filter.classId = classId;
+  if (sectionId) filter.sectionId = sectionId;
+  if (streamId) filter.streamId = streamId;
+
+  if (assignedSections) {
+    filter.$or = assignedSections;
+  }
+
+  if (search) {
+    const regex = new RegExp(
+      escapeRegex(search),
+      "i"
+    );
+
+    const searchCondition = recordType === "registered"
+      ? {
+          $or: [
+            { name: regex },
+            { admissionNumber: regex }
+          ]
+        }
+      : {
+          $or: [
+            { studentName: regex },
+            { admissionNumber: regex }
+          ]
+        };
+
+    filter.$and = [
+      ...(filter.$and || []),
+      searchCondition
+    ];
+  }
+
+  return filter;
+};
+
+// ==========================================
+// BUILD DATABASE AGGREGATION
 // Registered + Pending
+// ==========================================
+
+const buildStudentPipeline = ({
+  userFilter,
+  admissionFilter,
+  page,
+  limit,
+  schoolId
+}) => {
+  const skip = (page - 1) * limit;
+
+  return [
+    {
+      $match: userFilter
+    },
+
+    {
+      $project: {
+        _id: 1,
+        recordType: { $literal: "registered" },
+        name: "$name",
+        admissionNumber: "$admissionNumber",
+        mobile: { $ifNull: ["$mobile", ""] },
+        classId: 1,
+        sectionId: 1,
+        streamId: 1,
+        isActive: 1,
+        createdAt: 1,
+        registrationStatus: {
+          $literal: "Registered"
+        }
+      }
+    },
+
+    {
+      $unionWith: {
+        coll: StudentAdmission.collection.name,
+        pipeline: [
+          {
+            $match: admissionFilter
+          },
+          {
+            $project: {
+              _id: 1,
+              recordType: {
+                $literal: "pending"
+              },
+              name: "$studentName",
+              admissionNumber: "$admissionNumber",
+              mobile: {
+                $literal: ""
+              },
+              classId: 1,
+              sectionId: 1,
+              streamId: 1,
+              isActive: 1,
+              createdAt: 1,
+              registrationStatus: {
+                $literal: "Pending"
+              }
+            }
+          }
+        ]
+      }
+    },
+
+    {
+      $sort: {
+        name: 1,
+        _id: 1
+      }
+    },
+
+    {
+      $facet: {
+        metadata: [
+          {
+            $count: "total"
+          }
+        ],
+
+        data: [
+          {
+            $skip: skip
+          },
+          {
+            $limit: limit
+          },
+
+          {
+            $lookup: {
+              from: Class.collection.name,
+              localField: "classId",
+              foreignField: "_id",
+              as: "classData"
+            }
+          },
+
+          {
+            $lookup: {
+              from: Section.collection.name,
+              localField: "sectionId",
+              foreignField: "_id",
+              as: "sectionData"
+            }
+          },
+
+          {
+            $lookup: {
+              from: Stream.collection.name,
+              localField: "streamId",
+              foreignField: "_id",
+              as: "streamData"
+            }
+          },
+
+          {
+            $addFields: {
+              classId: {
+                $ifNull: [
+                  { $arrayElemAt: ["$classData", 0] },
+                  null
+                ]
+              },
+
+              sectionId: {
+                $ifNull: [
+                  { $arrayElemAt: ["$sectionData", 0] },
+                  null
+                ]
+              },
+
+              streamId: {
+                $ifNull: [
+                  { $arrayElemAt: ["$streamData", 0] },
+                  null
+                ]
+              }
+            }
+          },
+
+          {
+            $project: {
+              _id: 1,
+              recordType: 1,
+              name: 1,
+              admissionNumber: 1,
+              mobile: 1,
+              classId: {
+                _id: "$classId._id",
+                name: "$classId.name",
+                classNumber: "$classId.classNumber"
+              },
+              sectionId: {
+                _id: "$sectionId._id",
+                name: "$sectionId.name"
+              },
+              streamId: {
+                $cond: [
+                  { $ne: ["$streamId", null] },
+                  {
+                    _id: "$streamId._id",
+                    name: "$streamId.name"
+                  },
+                  null
+                ]
+              },
+              isActive: 1,
+              createdAt: 1,
+              registrationStatus: 1
+            }
+          }
+        ]
+      }
+    },
+
+    {
+      $project: {
+        total: {
+          $ifNull: [
+            { $arrayElemAt: ["$metadata.total", 0] },
+            0
+          ]
+        },
+        data: 1
+      }
+    }
+  ];
+};
+
+// ==========================================
+// FETCH COMBINED STUDENTS
+// Database-level Pagination
 // ==========================================
 
 const fetchCombinedStudents = async (
   userFilter,
   admissionFilter,
   page,
-  limit
+  limit,
+  schoolId
 ) => {
-  const pageNumber = Math.max(1, Number(page) || 1);
-  const pageSize = Math.min(100, Math.max(1, Number(limit) || 50));
+  const pipeline = buildStudentPipeline({
+    userFilter,
+    admissionFilter,
+    page,
+    limit,
+    schoolId
+  });
 
-  const [registeredStudents, pendingStudents] = await Promise.all([
-    User.find(userFilter)
-      .select("name admissionNumber mobile classId sectionId streamId")
-      .populate("classId", "name classNumber")
-      .populate("sectionId", "name")
-      .populate("streamId", "name")
-      .lean(),
+  const result = await User.aggregate(pipeline).allowDiskUse(true);
 
-    StudentAdmission.find(admissionFilter)
-      .select("admissionNumber studentName classId sectionId streamId isClaimed")
-      .populate("classId", "name classNumber")
-      .populate("sectionId", "name")
-      .populate("streamId", "name")
-      .lean()
-  ]);
-
-  const combined = registeredStudents.map((student) => ({
-    _id: student._id,
-    recordType: "registered",
-    name: student.name,
-    admissionNumber: student.admissionNumber,
-    mobile: student.mobile || "",
-    classId: student.classId,
-    sectionId: student.sectionId,
-    streamId: student.streamId,
-    registrationStatus: "Registered"
-  }));
-
-  const registeredNumbers = new Set(
-    registeredStudents
-      .map((student) =>
-        String(student.admissionNumber || "").trim().toUpperCase()
-      )
-      .filter(Boolean)
-  );
-
-  for (const admission of pendingStudents) {
-    const admissionNumber = String(
-      admission.admissionNumber || ""
-    ).trim().toUpperCase();
-
-    if (
-      admission.isClaimed === false &&
-      !registeredNumbers.has(admissionNumber)
-    ) {
-      combined.push({
-        _id: admission._id,
-        recordType: "pending",
-        name: admission.studentName,
-        admissionNumber: admission.admissionNumber,
-        mobile: "",
-        classId: admission.classId,
-        sectionId: admission.sectionId,
-        streamId: admission.streamId,
-        registrationStatus: "Pending"
-      });
-
-      registeredNumbers.add(admissionNumber);
-    }
-  }
-
-  combined.sort((a, b) =>
-    (a.name || "").localeCompare(b.name || "")
-  );
-
-  const total = combined.length;
-  const startIndex = (pageNumber - 1) * pageSize;
+  const output = result[0] || {
+    total: 0,
+    data: []
+  };
 
   return {
-    total,
-    page: pageNumber,
-    limit: pageSize,
-    totalPages: Math.ceil(total / pageSize),
-    data: combined.slice(startIndex, startIndex + pageSize)
+    total: output.total,
+    page,
+    limit,
+    totalPages: Math.ceil(output.total / limit),
+    data: output.data
   };
 };
 
 // ==========================================
 // 1. GET ALL STUDENTS
-// Admin and Teacher
+// Admin only
 // ==========================================
 
 const getAllStudents = async (req, res) => {
   try {
     const schoolId = getSchoolId(req);
-
-    const {
-      classId,
-      sectionId,
-      streamId,
-      search,
-      page = 1,
-      limit = 50
-    } = req.query;
 
     if (!isValidId(schoolId)) {
       return res.status(400).json({
@@ -231,6 +475,14 @@ const getAllStudents = async (req, res) => {
         message: "Invalid school identification"
       });
     }
+
+    const {
+      classId,
+      sectionId,
+      streamId,
+      search,
+      status
+    } = req.query;
 
     for (const id of [classId, sectionId, streamId]) {
       if (id && !isValidId(id)) {
@@ -241,57 +493,57 @@ const getAllStudents = async (req, res) => {
       }
     }
 
-    const userFilter = {
-      schoolId,
-      role: "student",
-      isActive: true
+    if (
+      search !== undefined &&
+      (
+        typeof search !== "string" ||
+        search.trim().length > 100
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Search must not exceed 100 characters"
+      });
+    }
+
+    const selectedStatus = getStatusFilter(status);
+    const { page, limit } = getPagination(req.query);
+
+    const schoolObjectId = new mongoose.Types.ObjectId(
+      String(schoolId)
+    );
+
+    const filters = {
+      schoolId: schoolObjectId,
+      status: selectedStatus,
+      classId: classId
+        ? new mongoose.Types.ObjectId(classId)
+        : null,
+      sectionId: sectionId
+        ? new mongoose.Types.ObjectId(sectionId)
+        : null,
+      streamId: streamId
+        ? new mongoose.Types.ObjectId(streamId)
+        : null,
+      search: search ? search.trim() : ""
     };
 
-    const admissionFilter = {
-      schoolId,
-      isActive: true,
-      isClaimed: false
-    };
+    const userFilter = buildStudentFilter({
+      ...filters,
+      recordType: "registered"
+    });
 
-    if (classId) {
-      userFilter.classId = classId;
-      admissionFilter.classId = classId;
-    }
-
-    if (sectionId) {
-      userFilter.sectionId = sectionId;
-      admissionFilter.sectionId = sectionId;
-    }
-
-    if (streamId) {
-      userFilter.streamId = streamId;
-      admissionFilter.streamId = streamId;
-    }
-
-    if (search && String(search).trim()) {
-      const searchRegex = new RegExp(
-        escapeRegex(String(search).trim()),
-        "i"
-      );
-
-      userFilter.$and = [{
-        $or: [
-          { name: searchRegex },
-          { admissionNumber: searchRegex }
-        ]
-      }];
-
-      admissionFilter.$or = [
-        { studentName: searchRegex },
-        { admissionNumber: searchRegex }
-      ];
-    }
+    const admissionFilter = buildStudentFilter({
+      ...filters,
+      recordType: "pending"
+    });
 
     const result = await fetchCombinedStudents(
       userFilter,
       admissionFilter,
       page,
-      limit
+      limit,
+      schoolObjectId
     );
 
     return res.status(200).json({
@@ -308,6 +560,13 @@ const getAllStudents = async (req, res) => {
 
   } catch (error) {
     console.error("Get All Students Error:", error);
+
+    if (error.message.startsWith("Invalid")) {
+      return res.status(400).json({
+        success: false,
+        message: error.message
+      });
+    }
 
     return res.status(500).json({
       success: false,
@@ -326,10 +585,10 @@ const getMyClassStudents = async (req, res) => {
     const schoolId = getSchoolId(req);
     const teacherId = req.user.userId;
 
-    if (!teacherId) {
+    if (!isValidId(schoolId) || !isValidId(teacherId)) {
       return res.status(400).json({
         success: false,
-        message: "Teacher identification is missing"
+        message: "Invalid school or teacher identification"
       });
     }
 
@@ -362,50 +621,71 @@ const getMyClassStudents = async (req, res) => {
 
     const {
       search,
-      page = 1,
-      limit = 50
+      classId,
+      sectionId,
+      streamId
     } = req.query;
 
-    const userFilter = {
-      schoolId,
-      role: "student",
-      isActive: true,
-      $or: assignedSections
-    };
-
-    const admissionFilter = {
-      schoolId,
-      isActive: true,
-      isClaimed: false,
-      $or: assignedSections
-    };
-
-    if (search && String(search).trim()) {
-      const searchRegex = new RegExp(
-        escapeRegex(String(search).trim()),
-        "i"
-      );
-
-      userFilter.$and = [{
-        $or: [
-          { name: searchRegex },
-          { admissionNumber: searchRegex }
-        ]
-      }];
-
-      admissionFilter.$and = [{
-        $or: [
-          { studentName: searchRegex },
-          { admissionNumber: searchRegex }
-        ]
-      }];
+    for (const id of [classId, sectionId, streamId]) {
+      if (id && !isValidId(id)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid Class, Section or Stream ID"
+        });
+      }
     }
+
+    if (
+      search !== undefined &&
+      (
+        typeof search !== "string" ||
+        search.trim().length > 100
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Search must not exceed 100 characters"
+      });
+    }
+
+    const { page, limit } = getPagination(req.query);
+
+    const schoolObjectId = new mongoose.Types.ObjectId(
+      String(schoolId)
+    );
+
+    const extraFilters = {
+      schoolId: schoolObjectId,
+      status: "active",
+      classId: classId
+        ? new mongoose.Types.ObjectId(classId)
+        : null,
+      sectionId: sectionId
+        ? new mongoose.Types.ObjectId(sectionId)
+        : null,
+      streamId: streamId
+        ? new mongoose.Types.ObjectId(streamId)
+        : null,
+      search: search ? search.trim() : "",
+      assignedSections
+    };
+
+    const userFilter = buildStudentFilter({
+      ...extraFilters,
+      recordType: "registered"
+    });
+
+    const admissionFilter = buildStudentFilter({
+      ...extraFilters,
+      recordType: "pending"
+    });
 
     const result = await fetchCombinedStudents(
       userFilter,
       admissionFilter,
       page,
-      limit
+      limit,
+      schoolObjectId
     );
 
     return res.status(200).json({
@@ -422,6 +702,13 @@ const getMyClassStudents = async (req, res) => {
 
   } catch (error) {
     console.error("Get My Class Students Error:", error);
+
+    if (error.message.startsWith("Invalid")) {
+      return res.status(400).json({
+        success: false,
+        message: error.message
+      });
+    }
 
     return res.status(500).json({
       success: false,
@@ -464,7 +751,9 @@ const getStudentById = async (req, res) => {
         schoolId,
         role: "student"
       })
-        .select("name admissionNumber mobile classId sectionId streamId isActive")
+        .select(
+          "name admissionNumber mobile classId sectionId streamId isActive"
+        )
         .populate("classId", "name classNumber")
         .populate("sectionId", "name")
         .populate("streamId", "name")
@@ -480,7 +769,9 @@ const getStudentById = async (req, res) => {
         schoolId,
         isClaimed: false
       })
-        .select("studentName admissionNumber classId sectionId streamId isActive pinExpiresAt")
+        .select(
+          "studentName admissionNumber classId sectionId streamId isActive pinExpiresAt"
+        )
         .populate("classId", "name classNumber")
         .populate("sectionId", "name")
         .populate("streamId", "name")
@@ -525,7 +816,7 @@ const getStudentById = async (req, res) => {
 // ==========================================
 
 const updateStudent = async (req, res) => {
-  const session = await mongoose.startSession();
+  let session;
 
   try {
     const schoolId = getSchoolId(req);
@@ -571,17 +862,24 @@ const updateStudent = async (req, res) => {
       });
     }
 
+    let cleanMobile = "";
+
     if (type === "registered") {
-      const cleanMobile = String(mobile || "").replace(/\D/g, "");
+      cleanMobile = String(mobile || "").replace(/\D/g, "");
 
       if (!/^[0-9]{10}$/.test(cleanMobile)) {
         return res.status(400).json({
           success: false,
-          message: "Registered student requires a valid 10-digit mobile number"
+          message:
+            "Registered student requires a valid 10-digit mobile number"
         });
       }
+    }
 
-      await session.withTransaction(async () => {
+    session = await mongoose.startSession();
+
+    await session.withTransaction(async () => {
+      if (type === "registered") {
         const student = await User.findOne({
           _id: id,
           schoolId,
@@ -632,10 +930,8 @@ const updateStudent = async (req, res) => {
 
         await student.save({ session });
         await admission.save({ session });
-      });
 
-    } else {
-      await session.withTransaction(async () => {
+      } else {
         const admission = await StudentAdmission.findOne({
           _id: id,
           schoolId,
@@ -658,8 +954,8 @@ const updateStudent = async (req, res) => {
         admission.streamId = placement.streamId;
 
         await admission.save({ session });
-      });
-    }
+      }
+    });
 
     return res.status(200).json({
       success: true,
@@ -670,9 +966,18 @@ const updateStudent = async (req, res) => {
     console.error("Update Student Error:", error);
 
     const knownErrors = {
-      STUDENT_NOT_FOUND: [404, "Student record not found"],
-      ADMISSION_LINK_NOT_FOUND: [409, "Student admission link is missing"],
-      DUPLICATE_MOBILE: [409, "Mobile number already exists in this school"]
+      STUDENT_NOT_FOUND: [
+        404,
+        "Student record not found"
+      ],
+      ADMISSION_LINK_NOT_FOUND: [
+        409,
+        "Student admission link is missing"
+      ],
+      DUPLICATE_MOBILE: [
+        409,
+        "Mobile number already exists in this school"
+      ]
     };
 
     if (knownErrors[error.message]) {
@@ -708,7 +1013,9 @@ const updateStudent = async (req, res) => {
     });
 
   } finally {
-    await session.endSession();
+    if (session) {
+      await session.endSession();
+    }
   }
 };
 
@@ -717,7 +1024,7 @@ const updateStudent = async (req, res) => {
 // ==========================================
 
 const updateStudentStatus = async (req, res) => {
-  const session = await mongoose.startSession();
+  let session;
 
   try {
     const schoolId = getSchoolId(req);
@@ -746,6 +1053,8 @@ const updateStudentStatus = async (req, res) => {
         message: "isActive must be true or false"
       });
     }
+
+    session = await mongoose.startSession();
 
     await session.withTransaction(async () => {
       if (type === "pending") {
@@ -822,7 +1131,9 @@ const updateStudentStatus = async (req, res) => {
     });
 
   } finally {
-    await session.endSession();
+    if (session) {
+      await session.endSession();
+    }
   }
 };
 
