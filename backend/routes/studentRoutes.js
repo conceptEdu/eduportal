@@ -18,12 +18,12 @@ router.use(protect);
 
 // ======================================
 // 1. VIEW ALL STUDENTS
-// Admin and Teacher
+// Admin only
 // ======================================
 
 router.get(
   "/",
-  authorize("admin", "teacher"),
+  authorize("admin"),
   getAllStudents
 );
 
