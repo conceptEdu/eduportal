@@ -27,6 +27,11 @@ import SuperAdminDashboard from "./pages/SuperAdminDashboard";
 import AddSchool from "./pages/AddSchool";
 import ViewSchools from "./pages/ViewSchools";
 
+import CreateSchoolAdmin from "./pages/CreateSchoolAdmin";
+import ViewSchoolAdmins from "./pages/ViewSchoolAdmins";
+import UpdateSchoolAdmin from "./pages/UpdateSchoolAdmin";
+import ManageSchoolAdminStatus from "./pages/ManageSchoolAdminStatus";
+
 import "./App.css";
 
 const getHostname = () => window.location.hostname.toLowerCase();
@@ -147,7 +152,12 @@ function App() {
       "add-school": "add-school",
       "view-schools": "view-schools",
       "update-school": "update-school",
-      "delete-school": "delete-school"
+      "delete-school": "delete-school",
+
+      "view-school-admins": "view-school-admins",
+      "add-school-admin": "add-school-admin",
+      "update-school-admin": "update-school-admin",
+      "manage-school-admin-status": "manage-school-admin-status"
     };
 
     if (actionSteps[action]) {
@@ -353,6 +363,30 @@ function App() {
         {mainPortalStep === "delete-school" && superAdmin && (
           <ViewSchools
             mode="delete"
+            onBack={() => setMainPortalStep("superadmin-dashboard")}
+          />
+        )}
+
+        {mainPortalStep === "view-school-admins" && superAdmin && (
+          <ViewSchoolAdmins
+            onBack={() => setMainPortalStep("superadmin-dashboard")}
+          />
+        )}
+
+        {mainPortalStep === "add-school-admin" && superAdmin && (
+          <CreateSchoolAdmin
+            onBack={() => setMainPortalStep("superadmin-dashboard")}
+          />
+        )}
+
+        {mainPortalStep === "update-school-admin" && superAdmin && (
+          <UpdateSchoolAdmin
+            onBack={() => setMainPortalStep("superadmin-dashboard")}
+          />
+        )}
+
+        {mainPortalStep === "manage-school-admin-status" && superAdmin && (
+          <ManageSchoolAdminStatus
             onBack={() => setMainPortalStep("superadmin-dashboard")}
           />
         )}
