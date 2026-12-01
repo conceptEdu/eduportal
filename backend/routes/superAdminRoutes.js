@@ -16,13 +16,20 @@ const {
 } = require("../controllers/schoolController");
 
 const {
+  createSchoolAdmin,
+  getSchoolAdmins,
+  updateSchoolAdmin,
+  updateSchoolAdminStatus
+} = require("../controllers/schoolAdminController");
+
+const {
   protectSuperAdmin
 } = require("../middlewares/superAdminMiddleware");
 
 // Super Admin Login
 router.post("/login", loginSuperAdmin);
 
-// Protected Routes
+// All routes below require Super Admin authentication
 router.use(protectSuperAdmin);
 
 // Super Admin Management
@@ -33,8 +40,12 @@ router.post("/schools", createSchool);
 router.get("/schools", getSchools);
 router.put("/schools/:id", updateSchool);
 router.delete("/schools/:id", deleteSchool);
-
-// Activate Deactivated School
 router.patch("/schools/:id/activate", activateSchool);
+
+// School Admin Management
+router.post("/school-admins", createSchoolAdmin);
+router.get("/school-admins", getSchoolAdmins);
+router.put("/school-admins/:id", updateSchoolAdmin);
+router.patch("/school-admins/:id/status", updateSchoolAdminStatus);
 
 module.exports = router;
