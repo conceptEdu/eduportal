@@ -15,18 +15,24 @@ function SuperAdminDashboard({ admin, onLogout, onAction }) {
       actions: [
         { label: "📋 View Schools", action: "view-schools" },
         { label: "➕ Add School", action: "add-school" },
-        { label: "🗑️ Delete School", action: "delete-school" },
+        { label: "🗑️ Deactivate School", action: "delete-school" },
         { label: "✏️ Update School", action: "update-school" }
       ]
     },
+
     admins: {
-      title: "Admin Management",
+      title: "School Admin Management",
       actions: [
-        { label: "➕ Add Admin", action: "add-admin" },
-        { label: "🗑️ Delete Admin", action: "delete-admin" },
-        { label: "✏️ Update Admin", action: "update-admin" }
+        { label: "📋 View School Admins", action: "view-school-admins" },
+        { label: "➕ Add School Admin", action: "add-school-admin" },
+        { label: "✏️ Update School Admin", action: "update-school-admin" },
+        {
+          label: "🔄 Activate / Deactivate School Admin",
+          action: "manage-school-admin-status"
+        }
       ]
     },
+
     superadmins: {
       title: "Super Admin Management",
       actions: [
@@ -92,6 +98,11 @@ function SuperAdminDashboard({ admin, onLogout, onAction }) {
       return;
     }
 
+    if (action === "delete-super-admin" || action === "update-super-admin") {
+      setError("यह सुविधा अभी backend में उपलब्ध नहीं है।");
+      return;
+    }
+
     if (onAction) {
       onAction(action);
     }
@@ -147,6 +158,7 @@ function SuperAdminDashboard({ admin, onLogout, onAction }) {
             </h2>
 
             <button
+              type="button"
               style={styles.menuButton}
               onClick={() => setScreen("schools")}
             >
@@ -154,13 +166,15 @@ function SuperAdminDashboard({ admin, onLogout, onAction }) {
             </button>
 
             <button
+              type="button"
               style={styles.menuButton}
               onClick={() => setScreen("admins")}
             >
-              👤 Admin Management
+              👤 School Admin Management
             </button>
 
             <button
+              type="button"
               style={styles.menuButton}
               onClick={() => setScreen("superadmins")}
             >
@@ -168,6 +182,7 @@ function SuperAdminDashboard({ admin, onLogout, onAction }) {
             </button>
 
             <button
+              type="button"
               style={styles.logoutButton}
               onClick={handleLogout}
             >
@@ -185,6 +200,7 @@ function SuperAdminDashboard({ admin, onLogout, onAction }) {
 
           {activeMenu.actions.map((item) => (
             <button
+              type="button"
               key={item.action}
               style={styles.menuButton}
               disabled={loading}
