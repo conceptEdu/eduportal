@@ -175,7 +175,7 @@ function AdminDashboard({ admin, onLogout, onAction }) {
 
         <button
           style={styles.button}
-          onClick={() => openAction("update-student")}
+          onClick={() => openAction("view-students")}
         >
           III. Update Student
         </button>
@@ -184,7 +184,7 @@ function AdminDashboard({ admin, onLogout, onAction }) {
           style={styles.button}
           onClick={() => openAction("delete-student")}
         >
-          IV. Delete Student
+          IV. Delete / Deactivate Student
         </button>
       </main>
     );
