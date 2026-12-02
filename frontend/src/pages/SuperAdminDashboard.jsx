@@ -40,6 +40,13 @@ function SuperAdminDashboard({ admin, onLogout, onAction }) {
         { label: "🗑️ Delete Super Admin", action: "delete-super-admin" },
         { label: "✏️ Update Super Admin", action: "update-super-admin" }
       ]
+    },
+
+    academic: {
+      title: "Academic Master Data",
+      actions: [
+        { label: "📚 Manage Classes", action: "manage-classes" }
+      ]
     }
   };
 
@@ -98,12 +105,15 @@ function SuperAdminDashboard({ admin, onLogout, onAction }) {
       return;
     }
 
-    if (action === "delete-super-admin" || action === "update-super-admin") {
+    if (
+      action === "delete-super-admin" ||
+      action === "update-super-admin"
+    ) {
       setError("यह सुविधा अभी backend में उपलब्ध नहीं है।");
       return;
     }
 
-    if (onAction) {
+    if (typeof onAction === "function") {
       onAction(action);
     }
   };
@@ -179,6 +189,14 @@ function SuperAdminDashboard({ admin, onLogout, onAction }) {
               onClick={() => setScreen("superadmins")}
             >
               🛡️ Super Admin Management
+            </button>
+
+            <button
+              type="button"
+              style={styles.menuButton}
+              onClick={() => setScreen("academic")}
+            >
+              📚 Academic Master Data
             </button>
 
             <button
