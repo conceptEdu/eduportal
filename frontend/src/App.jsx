@@ -20,6 +20,7 @@ import DeleteTeacher from "./pages/DeleteTeacher";
 
 import CreateStudentAdmission from "./pages/CreateStudentAdmission";
 import ViewStudents from "./pages/ViewStudents";
+import UpdateStudent from "./pages/UpdateStudent";
 
 import StudentRegistration from "./components/StudentRegistration";
 import StudentLogin from "./components/StudentLogin";
@@ -95,13 +96,16 @@ function App() {
     return "superadmin-login";
   });
 
-  // School Portal Session
+  // School Navigation State
   const [selectedClass, setSelectedClass] = useState(null);
   const [selectedStream, setSelectedStream] = useState(null);
   const [selectedSubject, setSelectedSubject] = useState(null);
   const [selectedChapter, setSelectedChapter] = useState(null);
 
   const [history, setHistory] = useState([]);
+
+  // Selected Student for Update
+  const [selectedStudent, setSelectedStudent] = useState(null);
 
   const [savedUser] = useState(() => {
     if (!isSchoolPortal) return null;
@@ -293,6 +297,17 @@ function App() {
     alert("यह सुविधा अभी विकसित की जानी है।");
   };
 
+  // Open selected student for editing
+  const handleUpdateStudent = (studentRecord) => {
+    setSelectedStudent(studentRecord);
+    setStep("update-student");
+  };
+
+  // Return to student list after successful update
+  const handleStudentUpdated = () => {
+    setStep("view-students");
+  };
+
   // School Logout Handlers
   const handleAdminLogout = () => {
     sessionStorage.removeItem("eduportal_token");
@@ -301,6 +316,7 @@ function App() {
     setAdmin(null);
     setTeacher(null);
     setStudent(null);
+    setSelectedStudent(null);
     setHistory([]);
     setStep("home");
   };
@@ -346,9 +362,7 @@ function App() {
         {mainPortalStep === "add-school" && superAdmin && (
           <AddSchool
             onBack={() => setMainPortalStep("superadmin-dashboard")}
-            onSuccess={() => {
-              setMainPortalStep("superadmin-dashboard");
-            }}
+            onSuccess={() => setMainPortalStep("superadmin-dashboard")}
           />
         )}
 
@@ -520,6 +534,16 @@ function App() {
         <ViewStudents
           onBack={() => setStep("admin-dashboard")}
           onHome={() => setStep("admin-dashboard")}
+          onUpdate={handleUpdateStudent}
+        />
+      )}
+
+      {step === "update-student" && admin && (
+        <UpdateStudent
+          student={selectedStudent}
+          onBack={() => setStep("view-students")}
+          onHome={() => setStep("admin-dashboard")}
+          onUpdated={handleStudentUpdated}
         />
       )}
 
