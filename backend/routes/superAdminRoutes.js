@@ -23,6 +23,13 @@ const {
 } = require("../controllers/schoolAdminController");
 
 const {
+  createClass,
+  getSchoolClasses,
+  updateClass,
+  updateClassStatus
+} = require("../controllers/classController");
+
+const {
   protectSuperAdmin
 } = require("../middlewares/superAdminMiddleware");
 
@@ -47,5 +54,20 @@ router.post("/school-admins", createSchoolAdmin);
 router.get("/school-admins", getSchoolAdmins);
 router.put("/school-admins/:id", updateSchoolAdmin);
 router.patch("/school-admins/:id/status", updateSchoolAdminStatus);
+
+// Class Master Data Management
+router.post("/classes", createClass);
+
+router.get(
+  "/schools/:schoolId/classes",
+  getSchoolClasses
+);
+
+router.put("/classes/:id", updateClass);
+
+router.patch(
+  "/classes/:id/status",
+  updateClassStatus
+);
 
 module.exports = router;
