@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import api from "../services/api";
 
-function ViewStudents({ onBack, onHome }) {
+function ViewStudents({ onBack, onHome, onUpdate }) {
   const [students, setStudents] = useState([]);
   const [classes, setClasses] = useState([]);
   const [sections, setSections] = useState([]);
@@ -102,6 +102,18 @@ function ViewStudents({ onBack, onHome }) {
       background: "#f1f5f9",
       borderRadius: "8px",
       fontSize: "14px"
+    },
+    updateButton: {
+      width: "100%",
+      minHeight: "42px",
+      marginTop: "10px",
+      padding: "9px 12px",
+      border: "none",
+      borderRadius: "8px",
+      background: "#12345a",
+      color: "#ffffff",
+      fontWeight: "600",
+      cursor: "pointer"
     }
   };
 
@@ -490,6 +502,15 @@ function ViewStudents({ onBack, onHome }) {
             <p>
               Status: {student.isActive ? "Active" : "Inactive"}
             </p>
+
+            <button
+              type="button"
+              style={styles.updateButton}
+              onClick={() => onUpdate?.(student)}
+              disabled={!onUpdate}
+            >
+              Update Student
+            </button>
           </article>
         ))
       )}
@@ -506,10 +527,7 @@ function ViewStudents({ onBack, onHome }) {
 
         <button
           type="button"
-          style={{
-            ...styles.button,
-            flex: 1
-          }}
+          style={{ ...styles.button, flex: 1 }}
           disabled={
             loading ||
             !pagination.totalPages ||
