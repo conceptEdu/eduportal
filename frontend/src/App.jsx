@@ -18,6 +18,8 @@ import ViewTeachers from "./pages/ViewTeachers";
 import UpdateTeacher from "./pages/UpdateTeacher";
 import DeleteTeacher from "./pages/DeleteTeacher";
 
+import CreateStudentAdmission from "./pages/CreateStudentAdmission";
+
 import StudentRegistration from "./components/StudentRegistration";
 import StudentLogin from "./components/StudentLogin";
 import StudentDashboard from "./pages/StudentDashboard";
@@ -276,7 +278,9 @@ function App() {
       "create-teacher": "create-teacher",
       "view-teachers": "view-teachers",
       "update-teacher": "update-teacher",
-      "delete-teacher": "delete-teacher"
+      "delete-teacher": "delete-teacher",
+
+      "add-student": "create-student-admission"
     };
 
     if (actionSteps[action]) {
@@ -500,6 +504,13 @@ function App() {
           admin={admin}
           onLogout={handleAdminLogout}
           onAction={handleAdminAction}
+        />
+      )}
+
+      {step === "create-student-admission" && admin && (
+        <CreateStudentAdmission
+          onBack={() => setStep("admin-dashboard")}
+          onHome={() => setStep("admin-dashboard")}
         />
       )}
 
