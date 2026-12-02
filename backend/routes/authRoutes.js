@@ -1,6 +1,66 @@
 
 const express = require("express");
+const rateLimit = require("express-rate-limit");
+
 const router = express.Router();
+
+// ========================================
+// RATE LIMIT CONFIGURATION
+// ========================================
+
+const createRateLimiter = (windowMs, limit, message) => {
+  return rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: true,
+    legacyHeaders: false,
+
+    message: {
+      success: false,
+      message
+    },
+
+    handler: (req, res) => {
+      return res.status(429).json({
+        success: false,
+        message,
+        retryAfter: res.getHeader("Retry-After")
+      });
+    }
+  });
+};
+
+// Teacher Login: 10 attempts per 15 minutes
+const teacherLoginLimiter = createRateLimiter(
+  15 * 60 * 1000,
+  10,
+  "Too many teacher login attempts. Please try again after 15 minutes."
+);
+
+// Student Login: 10 attempts per 15 minutes
+const studentLoginLimiter = createRateLimiter(
+  15 * 60 * 1000,
+  10,
+  "Too many student login attempts. Please try again after 15 minutes."
+);
+
+// Admission PIN Verification: 10 requests per 15 minutes
+const admissionVerifyLimiter = createRateLimiter(
+  15 * 60 * 1000,
+  10,
+  "Too many admission verification requests. Please try again later."
+);
+
+// Student Registration: 5 attempts per 15 minutes
+const studentRegisterLimiter = createRateLimiter(
+  15 * 60 * 1000,
+  5,
+  "Too many registration attempts. Please try again later."
+);
+
+// ========================================
+// CONTROLLERS
+// ========================================
 
 const {
   createStudentAdmission,
@@ -31,13 +91,30 @@ const {
 const { protect } = require("../middlewares/authMiddleware");
 const { authorize } = require("../middlewares/roleMiddleware");
 
-// Teacher Login
-router.post("/teacher-login", loginTeacher);
+// ========================================
+// TEACHER AUTHENTICATION
+// ========================================
 
-// Student Login
-router.post("/student/login", loginStudent);
+router.post(
+  "/teacher-login",
+  teacherLoginLimiter,
+  loginTeacher
+);
 
-// Auth Test
+// ========================================
+// STUDENT AUTHENTICATION
+// ========================================
+
+router.post(
+  "/student/login",
+  studentLoginLimiter,
+  loginStudent
+);
+
+// ========================================
+// AUTH TEST
+// ========================================
+
 router.get("/test", (req, res) => {
   res.json({
     success: true,
@@ -45,7 +122,10 @@ router.get("/test", (req, res) => {
   });
 });
 
-// Create Teacher - Admin only
+// ========================================
+// TEACHER MANAGEMENT - ADMIN ONLY
+// ========================================
+
 router.post(
   "/create-teacher",
   protect,
@@ -53,7 +133,6 @@ router.post(
   createTeacher
 );
 
-// View Teachers - Admin only
 router.get(
   "/teachers",
   protect,
@@ -61,7 +140,6 @@ router.get(
   getTeachers
 );
 
-// Update Teacher - Admin only
 router.put(
   "/teachers/:teacherId",
   protect,
@@ -69,7 +147,6 @@ router.put(
   updateTeacher
 );
 
-// Delete Teacher - Admin only
 router.delete(
   "/teachers/:teacherId",
   protect,
@@ -77,7 +154,10 @@ router.delete(
   deleteTeacher
 );
 
-// Create Student Admission - Admin only
+// ========================================
+// STUDENT ADMISSION - ADMIN ONLY
+// ========================================
+
 router.post(
   "/create-student-admission",
   protect,
@@ -85,7 +165,10 @@ router.post(
   createStudentAdmission
 );
 
-// Excel / CSV Bulk Import - Admin only
+// ========================================
+// BULK IMPORT - ADMIN ONLY
+// ========================================
+
 router.post(
   "/bulk-student-admission/file",
   protect,
@@ -94,7 +177,6 @@ router.post(
   importStudentAdmissionsFile
 );
 
-// Google Sheets Bulk Import - Admin only
 router.post(
   "/bulk-student-admission/sheet",
   protect,
@@ -102,7 +184,6 @@ router.post(
   importStudentAdmissionsSheet
 );
 
-// Copy-Paste Bulk Import - Admin only
 router.post(
   "/bulk-student-admission/paste",
   protect,
@@ -110,15 +191,23 @@ router.post(
   importStudentAdmissionsPaste
 );
 
-// Student Admission Verification
+// ========================================
+// STUDENT ADMISSION VERIFICATION
+// ========================================
+
 router.post(
   "/student/verify-admission",
+  admissionVerifyLimiter,
   verifyStudentAdmission
 );
 
-// Student Registration
+// ========================================
+// STUDENT REGISTRATION
+// ========================================
+
 router.post(
   "/student/register",
+  studentRegisterLimiter,
   registerStudent
 );
 
