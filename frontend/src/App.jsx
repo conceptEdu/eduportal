@@ -33,6 +33,7 @@ import AddSchool from "./pages/AddSchool";
 import ViewSchools from "./pages/ViewSchools";
 import ManageClasses from "./pages/ManageClasses";
 import ManageSections from "./pages/ManageSections";
+import ManageStreams from "./pages/ManageStreams";
 
 import CreateSchoolAdmin from "./pages/CreateSchoolAdmin";
 import ViewSchoolAdmins from "./pages/ViewSchoolAdmins";
@@ -169,7 +170,8 @@ function App() {
       "manage-school-admin-status": "manage-school-admin-status",
 
       "manage-classes": "manage-classes",
-      "manage-sections": "manage-sections"
+      "manage-sections": "manage-sections",
+      "manage-streams": "manage-streams"
     };
 
     if (actionSteps[action]) {
@@ -426,6 +428,13 @@ function App() {
 
         {mainPortalStep === "manage-sections" && superAdmin && (
           <ManageSections
+            onBack={() => setMainPortalStep("superadmin-dashboard")}
+            onHome={() => setMainPortalStep("superadmin-dashboard")}
+          />
+        )}
+
+        {mainPortalStep === "manage-streams" && superAdmin && (
+          <ManageStreams
             onBack={() => setMainPortalStep("superadmin-dashboard")}
             onHome={() => setMainPortalStep("superadmin-dashboard")}
           />
