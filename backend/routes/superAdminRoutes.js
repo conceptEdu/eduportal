@@ -37,6 +37,13 @@ const {
 } = require("../controllers/sectionController");
 
 const {
+  createSchoolStream,
+  getSchoolStreams,
+  updateSchoolStream,
+  updateSchoolStreamStatus
+} = require("../controllers/streamController");
+
+const {
   protectSuperAdmin
 } = require("../middlewares/superAdminMiddleware");
 
@@ -93,6 +100,24 @@ router.put(
 router.patch(
   "/sections/:id/status",
   updateSchoolSectionStatus
+);
+
+// Stream Master Data Management
+router.post("/streams", createSchoolStream);
+
+router.get(
+  "/schools/:schoolId/streams",
+  getSchoolStreams
+);
+
+router.put(
+  "/streams/:id",
+  updateSchoolStream
+);
+
+router.patch(
+  "/streams/:id/status",
+  updateSchoolStreamStatus
 );
 
 module.exports = router;
