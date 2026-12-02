@@ -44,6 +44,13 @@ const {
 } = require("../controllers/streamController");
 
 const {
+  createSchoolSubject,
+  getSchoolSubjects,
+  updateSchoolSubject,
+  updateSchoolSubjectStatus
+} = require("../controllers/subjectController");
+
+const {
   protectSuperAdmin
 } = require("../middlewares/superAdminMiddleware");
 
@@ -118,6 +125,24 @@ router.put(
 router.patch(
   "/streams/:id/status",
   updateSchoolStreamStatus
+);
+
+// Subject Master Data Management
+router.post("/subjects", createSchoolSubject);
+
+router.get(
+  "/schools/:schoolId/subjects",
+  getSchoolSubjects
+);
+
+router.put(
+  "/subjects/:id",
+  updateSchoolSubject
+);
+
+router.patch(
+  "/subjects/:id/status",
+  updateSchoolSubjectStatus
 );
 
 module.exports = router;
