@@ -1,9 +1,13 @@
 
 const User = require("../models/User");
+const TeacherAssignment = require("../models/TeacherAssignment");
 const bcrypt = require("bcryptjs");
 const mongoose = require("mongoose");
 
-// View Teachers - school-wise, pagination
+// ========================================
+// VIEW TEACHERS - SCHOOL WISE PAGINATION
+// ========================================
+
 const getTeachers = async (req, res) => {
   try {
     const schoolId = req.schoolId;
@@ -15,7 +19,11 @@ const getTeachers = async (req, res) => {
       });
     }
 
-    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const page = Math.max(
+      1,
+      parseInt(req.query.page, 10) || 1
+    );
+
     const limit = Math.min(
       50,
       Math.max(1, parseInt(req.query.limit, 10) || 10)
@@ -48,6 +56,7 @@ const getTeachers = async (req, res) => {
         totalPages: Math.ceil(total / limit)
       }
     });
+
   } catch (error) {
     console.error("Get Teachers Error:", error);
 
@@ -58,12 +67,16 @@ const getTeachers = async (req, res) => {
   }
 };
 
-// Update Teacher
+// ========================================
+// UPDATE TEACHER
+// ========================================
+
 const updateTeacher = async (req, res) => {
   try {
     const schoolId = req.schoolId;
     const { teacherId } = req.params;
-    const { name, email, password } = req.body;
+
+    const { name, email, password } = req.body || {};
 
     if (!schoolId) {
       return res.status(400).json({
@@ -76,6 +89,17 @@ const updateTeacher = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Invalid teacher ID"
+      });
+    }
+
+    if (
+      name === undefined &&
+      email === undefined &&
+      password === undefined
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "At least one field is required for update"
       });
     }
 
@@ -93,19 +117,28 @@ const updateTeacher = async (req, res) => {
       });
     }
 
+    // Validate and update name.
     if (name !== undefined) {
-      if (typeof name !== "string" || name.trim().length < 2) {
+      if (
+        typeof name !== "string" ||
+        name.trim().length < 2 ||
+        name.trim().length > 100
+      ) {
         return res.status(400).json({
           success: false,
-          message: "Name must have at least 2 characters"
+          message: "Name must contain 2 to 100 characters"
         });
       }
 
       teacher.name = name.trim();
     }
 
+    // Validate and update email.
     if (email !== undefined) {
-      if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      if (
+        typeof email !== "string" ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+      ) {
         return res.status(400).json({
           success: false,
           message: "Enter a valid email address"
@@ -115,11 +148,16 @@ const updateTeacher = async (req, res) => {
       teacher.email = email.trim().toLowerCase();
     }
 
+    // Validate and update password.
     if (password !== undefined) {
-      if (typeof password !== "string" || password.length < 12) {
+      if (
+        typeof password !== "string" ||
+        password.length < 12 ||
+        password.length > 128
+      ) {
         return res.status(400).json({
           success: false,
-          message: "Password must have at least 12 characters"
+          message: "Password must contain 12 to 128 characters"
         });
       }
 
@@ -139,6 +177,7 @@ const updateTeacher = async (req, res) => {
         isActive: teacher.isActive
       }
     });
+
   } catch (error) {
     console.error("Update Teacher Error:", error);
 
@@ -149,6 +188,13 @@ const updateTeacher = async (req, res) => {
       });
     }
 
+    if (error.name === "ValidationError") {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid teacher information"
+      });
+    }
+
     return res.status(500).json({
       success: false,
       message: "Unable to update teacher"
@@ -156,8 +202,13 @@ const updateTeacher = async (req, res) => {
   }
 };
 
-// Delete Teacher - soft delete
+// ========================================
+// DEACTIVATE TEACHER AND ASSIGNMENTS
+// ========================================
+
 const deleteTeacher = async (req, res) => {
+  let session = null;
+
   try {
     const schoolId = req.schoolId;
     const { teacherId } = req.params;
@@ -176,38 +227,86 @@ const deleteTeacher = async (req, res) => {
       });
     }
 
-    const teacher = await User.findOneAndUpdate(
-      {
-        _id: teacherId,
-        schoolId,
-        role: "teacher",
-        isActive: true
-      },
-      {
-        $set: { isActive: false }
-      },
-      { new: true }
-    ).select("name email role isActive");
+    session = await mongoose.startSession();
 
-    if (!teacher) {
-      return res.status(404).json({
-        success: false,
-        message: "Active teacher not found"
-      });
-    }
+    let deactivatedTeacher = null;
+    let deactivatedAssignments = 0;
+
+    await session.withTransaction(async () => {
+
+      // Deactivate only an active teacher
+      deactivatedTeacher = await User.findOneAndUpdate(
+        {
+          _id: teacherId,
+          schoolId,
+          role: "teacher",
+          isActive: true
+        },
+        {
+          $set: {
+            isActive: false
+          }
+        },
+        {
+          new: true,
+          session
+        }
+      ).select("name email role isActive");
+
+      if (!deactivatedTeacher) {
+        const error = new Error("Active teacher not found");
+        error.statusCode = 404;
+        throw error;
+      }
+
+      // Deactivate all active assignments of this teacher
+      const assignmentResult = await TeacherAssignment.updateMany(
+        {
+          schoolId,
+          teacherId: deactivatedTeacher._id,
+          isActive: true
+        },
+        {
+          $set: {
+            isActive: false
+          }
+        },
+        {
+          session
+        }
+      );
+
+      deactivatedAssignments = assignmentResult.modifiedCount;
+    });
 
     return res.status(200).json({
       success: true,
-      message: "Teacher deactivated successfully",
-      data: teacher
+      message: "Teacher and active assignments deactivated successfully",
+      data: {
+        teacher: deactivatedTeacher,
+        deactivatedAssignments
+      }
     });
+
   } catch (error) {
     console.error("Delete Teacher Error:", error);
 
+    if (error.statusCode === 404) {
+      return res.status(404).json({
+        success: false,
+        message: error.message
+      });
+    }
+
     return res.status(500).json({
       success: false,
-      message: "Unable to delete teacher"
+      message: "Unable to deactivate teacher and assignments"
     });
+
+  } finally {
+    if (session) {
+      await session.endSession();
+    }
   }
 };
 
