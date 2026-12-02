@@ -19,6 +19,7 @@ import UpdateTeacher from "./pages/UpdateTeacher";
 import DeleteTeacher from "./pages/DeleteTeacher";
 
 import CreateStudentAdmission from "./pages/CreateStudentAdmission";
+import ViewStudents from "./pages/ViewStudents";
 
 import StudentRegistration from "./components/StudentRegistration";
 import StudentLogin from "./components/StudentLogin";
@@ -280,7 +281,8 @@ function App() {
       "update-teacher": "update-teacher",
       "delete-teacher": "delete-teacher",
 
-      "add-student": "create-student-admission"
+      "add-student": "create-student-admission",
+      "view-students": "view-students"
     };
 
     if (actionSteps[action]) {
@@ -509,6 +511,13 @@ function App() {
 
       {step === "create-student-admission" && admin && (
         <CreateStudentAdmission
+          onBack={() => setStep("admin-dashboard")}
+          onHome={() => setStep("admin-dashboard")}
+        />
+      )}
+
+      {step === "view-students" && admin && (
+        <ViewStudents
           onBack={() => setStep("admin-dashboard")}
           onHome={() => setStep("admin-dashboard")}
         />
