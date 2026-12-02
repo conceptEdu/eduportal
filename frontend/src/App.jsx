@@ -21,6 +21,7 @@ import DeleteTeacher from "./pages/DeleteTeacher";
 import CreateStudentAdmission from "./pages/CreateStudentAdmission";
 import ViewStudents from "./pages/ViewStudents";
 import UpdateStudent from "./pages/UpdateStudent";
+import DeleteStudent from "./pages/DeleteStudent";
 
 import StudentRegistration from "./components/StudentRegistration";
 import StudentLogin from "./components/StudentLogin";
@@ -103,8 +104,6 @@ function App() {
   const [selectedChapter, setSelectedChapter] = useState(null);
 
   const [history, setHistory] = useState([]);
-
-  // Selected Student for Update
   const [selectedStudent, setSelectedStudent] = useState(null);
 
   const [savedUser] = useState(() => {
@@ -286,7 +285,8 @@ function App() {
       "delete-teacher": "delete-teacher",
 
       "add-student": "create-student-admission",
-      "view-students": "view-students"
+      "view-students": "view-students",
+      "delete-student": "delete-students"
     };
 
     if (actionSteps[action]) {
@@ -544,6 +544,13 @@ function App() {
           onBack={() => setStep("view-students")}
           onHome={() => setStep("admin-dashboard")}
           onUpdated={handleStudentUpdated}
+        />
+      )}
+
+      {step === "delete-students" && admin && (
+        <DeleteStudent
+          onBack={() => setStep("admin-dashboard")}
+          onHome={() => setStep("admin-dashboard")}
         />
       )}
 
