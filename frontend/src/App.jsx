@@ -31,6 +31,7 @@ import SuperAdminLogin from "./pages/SuperAdminLogin";
 import SuperAdminDashboard from "./pages/SuperAdminDashboard";
 import AddSchool from "./pages/AddSchool";
 import ViewSchools from "./pages/ViewSchools";
+import ManageClasses from "./pages/ManageClasses";
 
 import CreateSchoolAdmin from "./pages/CreateSchoolAdmin";
 import ViewSchoolAdmins from "./pages/ViewSchoolAdmins";
@@ -147,12 +148,13 @@ function App() {
     return "student-dashboard";
   });
 
-  // Super Admin Actions
+  // Super Admin Login
   const handleSuperAdminLogin = (user) => {
     setSuperAdmin(user);
     setMainPortalStep("superadmin-dashboard");
   };
 
+  // Super Admin Actions
   const handleSuperAdminAction = (action) => {
     const actionSteps = {
       "add-school": "add-school",
@@ -163,7 +165,9 @@ function App() {
       "view-school-admins": "view-school-admins",
       "add-school-admin": "add-school-admin",
       "update-school-admin": "update-school-admin",
-      "manage-school-admin-status": "manage-school-admin-status"
+      "manage-school-admin-status": "manage-school-admin-status",
+
+      "manage-classes": "manage-classes"
     };
 
     if (actionSteps[action]) {
@@ -408,6 +412,13 @@ function App() {
         {mainPortalStep === "manage-school-admin-status" && superAdmin && (
           <ManageSchoolAdminStatus
             onBack={() => setMainPortalStep("superadmin-dashboard")}
+          />
+        )}
+
+        {mainPortalStep === "manage-classes" && superAdmin && (
+          <ManageClasses
+            onBack={() => setMainPortalStep("superadmin-dashboard")}
+            onHome={() => setMainPortalStep("superadmin-dashboard")}
           />
         )}
       </div>
