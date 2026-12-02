@@ -45,7 +45,8 @@ function SuperAdminDashboard({ admin, onLogout, onAction }) {
     academic: {
       title: "Academic Master Data",
       actions: [
-        { label: "📚 Manage Classes", action: "manage-classes" }
+        { label: "📚 Manage Classes", action: "manage-classes" },
+        { label: "📖 Manage Sections", action: "manage-sections" }
       ]
     }
   };
