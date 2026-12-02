@@ -47,7 +47,8 @@ function SuperAdminDashboard({ admin, onLogout, onAction }) {
       actions: [
         { label: "📚 Manage Classes", action: "manage-classes" },
         { label: "📖 Manage Sections", action: "manage-sections" },
-        { label: "🎓 Manage Streams", action: "manage-streams" }
+        { label: "🎓 Manage Streams", action: "manage-streams" },
+        { label: "📘 Manage Subjects", action: "manage-subjects" }
       ]
     }
   };
