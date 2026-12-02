@@ -30,6 +30,13 @@ const {
 } = require("../controllers/classController");
 
 const {
+  createSchoolSection,
+  getSchoolSections,
+  updateSchoolSection,
+  updateSchoolSectionStatus
+} = require("../controllers/sectionController");
+
+const {
   protectSuperAdmin
 } = require("../middlewares/superAdminMiddleware");
 
@@ -68,6 +75,24 @@ router.put("/classes/:id", updateClass);
 router.patch(
   "/classes/:id/status",
   updateClassStatus
+);
+
+// Section Master Data Management
+router.post("/sections", createSchoolSection);
+
+router.get(
+  "/schools/:schoolId/sections",
+  getSchoolSections
+);
+
+router.put(
+  "/sections/:id",
+  updateSchoolSection
+);
+
+router.patch(
+  "/sections/:id/status",
+  updateSchoolSectionStatus
 );
 
 module.exports = router;
