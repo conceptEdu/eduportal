@@ -65,57 +65,90 @@ const {
   updateCurriculumChapterStatus
 } = require("../controllers/curriculumChapterController");
 
+// Section-wise Common Subject Assignment
+const {
+  getSchoolSectionSubjects,
+  updateSchoolSectionSubjects
+} = require("../controllers/schoolSubjectAssignmentController");
+
 const {
   protectSuperAdmin
 } = require("../middlewares/superAdminMiddleware");
 
-// Super Admin Login
+// =====================================
+// SUPER ADMIN LOGIN
+// =====================================
+
 router.post("/login", loginSuperAdmin);
 
-// All routes below require Super Admin authentication
+// =====================================
+// SUPER ADMIN AUTHENTICATION
+// =====================================
+
 router.use(protectSuperAdmin);
 
-// Super Admin Management
 router.post("/create", createSuperAdmin);
 
-// School Management
+// =====================================
+// SCHOOL MANAGEMENT
+// =====================================
+
 router.post("/schools", createSchool);
 router.get("/schools", getSchools);
 router.put("/schools/:id", updateSchool);
 router.delete("/schools/:id", deleteSchool);
 router.patch("/schools/:id/activate", activateSchool);
 
-// School Admin Management
+// =====================================
+// SCHOOL ADMIN MANAGEMENT
+// =====================================
+
 router.post("/school-admins", createSchoolAdmin);
 router.get("/school-admins", getSchoolAdmins);
 router.put("/school-admins/:id", updateSchoolAdmin);
 router.patch("/school-admins/:id/status", updateSchoolAdminStatus);
 
-// Class Master Data Management
+// =====================================
+// CLASS MASTER DATA MANAGEMENT
+// =====================================
+
 router.post("/classes", createClass);
 router.get("/schools/:schoolId/classes", getSchoolClasses);
 router.put("/classes/:id", updateClass);
 router.patch("/classes/:id/status", updateClassStatus);
 
-// Section Master Data Management
+// =====================================
+// SECTION MASTER DATA MANAGEMENT
+// =====================================
+
 router.post("/sections", createSchoolSection);
 router.get("/schools/:schoolId/sections", getSchoolSections);
 router.put("/sections/:id", updateSchoolSection);
 router.patch("/sections/:id/status", updateSchoolSectionStatus);
 
-// Stream Master Data Management
+// =====================================
+// STREAM MASTER DATA MANAGEMENT
+// =====================================
+
 router.post("/streams", createSchoolStream);
 router.get("/schools/:schoolId/streams", getSchoolStreams);
 router.put("/streams/:id", updateSchoolStream);
 router.patch("/streams/:id/status", updateSchoolStreamStatus);
 
-// OLD School Subject APIs - temporarily preserved
+// =====================================
+// OLD SCHOOL SUBJECT APIs
+// Temporarily preserved
+// =====================================
+
 router.post("/subjects", createSchoolSubject);
 router.get("/schools/:schoolId/subjects", getSchoolSubjects);
 router.put("/subjects/:id", updateSchoolSubject);
 router.patch("/subjects/:id/status", updateSchoolSubjectStatus);
 
-// NEW Global Common Subject APIs
+// =====================================
+// GLOBAL COMMON SUBJECT APIs
+// =====================================
+
 router.post("/global-subjects", createGlobalSubject);
 router.get("/global-subjects", getGlobalSubjects);
 router.put("/global-subjects/:id", updateGlobalSubject);
@@ -124,7 +157,24 @@ router.patch(
   updateGlobalSubjectStatus
 );
 
-// Shared Curriculum Chapter Management
+// =====================================
+// SCHOOL SECTION SUBJECT ASSIGNMENT
+// =====================================
+
+router.get(
+  "/schools/:schoolId/classes/:classId/sections/:sectionId/subjects",
+  getSchoolSectionSubjects
+);
+
+router.put(
+  "/schools/:schoolId/classes/:classId/sections/:sectionId/subjects",
+  updateSchoolSectionSubjects
+);
+
+// =====================================
+// SHARED CURRICULUM CHAPTER MANAGEMENT
+// =====================================
+
 router.post("/chapters", createCurriculumChapter);
 router.get("/chapters", getCurriculumChapters);
 router.put("/chapters/:id", updateCurriculumChapter);
