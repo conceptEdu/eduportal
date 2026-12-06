@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import api from "../services/api";
 
-function ViewStudents({ onBack, onHome, onUpdate }) {
+function ViewStudents({ onBack, onHome, onUpdate, onAssignSubjects }) {
   const [students, setStudents] = useState([]);
   const [classes, setClasses] = useState([]);
   const [sections, setSections] = useState([]);
@@ -511,6 +511,16 @@ function ViewStudents({ onBack, onHome, onUpdate }) {
             >
               Update Student
             </button>
+            <button
+  type="button"
+  style={{
+    ...styles.updateButton,
+    background: "#0f766e"
+  }}
+  onClick={() => onAssignSubjects?.(student)}
+>
+  Assign Subjects
+</button>
           </article>
         ))
       )}
