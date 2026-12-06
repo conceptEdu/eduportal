@@ -51,6 +51,14 @@ const {
 } = require("../controllers/subjectController");
 
 const {
+  createCurriculumChapter,
+  getCurriculumChapters,
+  updateCurriculumChapter,
+  deleteCurriculumChapter,
+  updateCurriculumChapterStatus
+} = require("../controllers/curriculumChapterController");
+
+const {
   protectSuperAdmin
 } = require("../middlewares/superAdminMiddleware");
 
@@ -143,6 +151,20 @@ router.put(
 router.patch(
   "/subjects/:id/status",
   updateSchoolSubjectStatus
+);
+
+// Shared Curriculum Chapter Management
+router.post("/chapters", createCurriculumChapter);
+
+router.get("/chapters", getCurriculumChapters);
+
+router.put("/chapters/:id", updateCurriculumChapter);
+
+router.delete("/chapters/:id", deleteCurriculumChapter);
+
+router.patch(
+  "/chapters/:id/status",
+  updateCurriculumChapterStatus
 );
 
 module.exports = router;
