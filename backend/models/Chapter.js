@@ -3,13 +3,58 @@ const mongoose = require("mongoose");
 
 const chapterSchema = new mongoose.Schema(
   {
-    // School identification
-    schoolId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "School",
-      required: true
+    // Shared Curriculum Identification
+    state: {
+      type: String,
+      required: true,
+      trim: true,
+      default: "Jharkhand"
     },
 
+    board: {
+      type: String,
+      required: true,
+      trim: true,
+      uppercase: true,
+      default: "JAC"
+    },
+
+    academicSession: {
+      type: String,
+      required: true,
+      trim: true,
+      default: "2026-27"
+    },
+
+    // Academic Class
+    classNumber: {
+      type: Number,
+      required: true,
+      enum: [9, 10, 11, 12]
+    },
+
+    // Stream is null for classes 9 and 10
+    stream: {
+      type: String,
+      enum: ["Arts", "Science", "Commerce", null],
+      default: null
+    },
+
+    // Shared Subject Identification
+    subjectKey: {
+      type: String,
+      required: true,
+      trim: true,
+      uppercase: true
+    },
+
+    subjectName: {
+      type: String,
+      required: true,
+      trim: true
+    },
+
+    // Chapter Details
     title: {
       type: String,
       required: true,
@@ -24,18 +69,14 @@ const chapterSchema = new mongoose.Schema(
 
     book: {
       type: String,
-      default: null
-    },
-
-    subjectId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Subject",
-      required: true
+      default: null,
+      trim: true
     },
 
     description: {
       type: String,
-      default: ""
+      default: "",
+      trim: true
     },
 
     isActive: {
@@ -43,21 +84,36 @@ const chapterSchema = new mongoose.Schema(
       default: true
     }
   },
-  { timestamps: true }
+  {
+    timestamps: true
+  }
 );
 
-// Chapter number unique within each school and subject
+// Unique chapter number within a curriculum subject
 chapterSchema.index(
-  { schoolId: 1, subjectId: 1, chapterNumber: 1 },
-  { unique: true }
+  {
+    state: 1,
+    board: 1,
+    academicSession: 1,
+    classNumber: 1,
+    stream: 1,
+    subjectKey: 1,
+    chapterNumber: 1
+  },
+  {
+    unique: true
+  }
 );
 
-// School-wise chapter search
+// Curriculum chapter search
 chapterSchema.index({
-  schoolId: 1,
-  subjectId: 1,
-  isActive: 1,
-  chapterNumber: 1
+  state: 1,
+  board: 1,
+  academicSession: 1,
+  classNumber: 1,
+  stream: 1,
+  subjectKey: 1,
+  isActive: 1
 });
 
 module.exports = mongoose.model("Chapter", chapterSchema);
