@@ -22,6 +22,7 @@ import CreateStudentAdmission from "./pages/CreateStudentAdmission";
 import ViewStudents from "./pages/ViewStudents";
 import UpdateStudent from "./pages/UpdateStudent";
 import DeleteStudent from "./pages/DeleteStudent";
+import AssignStudentSubjects from "./pages/AssignStudentSubjects";
 
 import StudentRegistration from "./components/StudentRegistration";
 import StudentLogin from "./components/StudentLogin";
@@ -296,7 +297,9 @@ function App() {
 
       "add-student": "create-student-admission",
       "view-students": "view-students",
-      "delete-student": "delete-students"
+      "delete-student": "delete-students",
+
+      "assign-student-subjects": "assign-student-subjects"
     };
 
     if (actionSteps[action]) {
@@ -311,6 +314,12 @@ function App() {
   const handleUpdateStudent = (studentRecord) => {
     setSelectedStudent(studentRecord);
     setStep("update-student");
+  };
+
+  // Open Subject Assignment screen
+  const handleAssignStudentSubjects = (studentRecord) => {
+    setSelectedStudent(studentRecord);
+    setStep("assign-student-subjects");
   };
 
   // Return to student list after successful update
@@ -573,6 +582,7 @@ function App() {
           onBack={() => setStep("admin-dashboard")}
           onHome={() => setStep("admin-dashboard")}
           onUpdate={handleUpdateStudent}
+          onAssignSubjects={handleAssignStudentSubjects}
         />
       )}
 
@@ -582,6 +592,14 @@ function App() {
           onBack={() => setStep("view-students")}
           onHome={() => setStep("admin-dashboard")}
           onUpdated={handleStudentUpdated}
+        />
+      )}
+
+      {step === "assign-student-subjects" && admin && selectedStudent && (
+        <AssignStudentSubjects
+          student={selectedStudent}
+          onBack={() => setStep("view-students")}
+          onHome={() => setStep("admin-dashboard")}
         />
       )}
 
