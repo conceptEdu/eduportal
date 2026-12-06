@@ -1,35 +1,42 @@
+
 import { useEffect, useState } from "react";
 import api from "../services/api";
 
-function StudentDashboard({ student, onLogout, onOpenChapter }) {
-
+function StudentDashboard({
+  student,
+  onLogout,
+  onOpenChapter
+}) {
   const [className, setClassName] = useState("Loading...");
   const [classError, setClassError] = useState("");
 
-  const [subjects, setSubjects] = useState([]);
-  const [subjectLoading, setSubjectLoading] = useState(false);
-  const [subjectError, setSubjectError] = useState("");
-
-  // Selected Subject
   const [selectedSubject, setSelectedSubject] = useState(null);
 
-  // Chapters
   const [chapters, setChapters] = useState([]);
   const [chapterLoading, setChapterLoading] = useState(false);
   const [chapterError, setChapterError] = useState("");
 
+  const classId = student?.classId?._id || student?.classId;
+
+  // Subjects assigned by School Admin during student admission
+  const subjects = Array.isArray(student?.selectedSubjects)
+    ? student.selectedSubjects
+    : [];
+
   // Fetch Class
   useEffect(() => {
+    let active = true;
+
     const fetchClass = async () => {
       try {
         const response = await api.get("/classes");
-
-        const classes = response.data.data || [];
+        const classes = response.data?.data || [];
 
         const studentClass = classes.find(
-          (item) =>
-            String(item._id) === String(student?.classId)
+          (item) => String(item._id) === String(classId)
         );
+
+        if (!active) return;
 
         if (studentClass) {
           setClassName(
@@ -41,55 +48,35 @@ function StudentDashboard({ student, onLogout, onOpenChapter }) {
         }
       } catch (error) {
         console.error("Class Fetch Error:", error);
+
+        if (!active) return;
+
         setClassName("Unavailable");
-        setClassError("Class information could not be loaded.");
+        setClassError(
+          "Class information could not be loaded."
+        );
       }
     };
 
-    if (student?.classId) {
+    if (classId) {
       fetchClass();
     } else {
       setClassName("Not Assigned");
     }
-  }, [student?.classId]);
 
-  // Fetch Subjects
-  useEffect(() => {
-    const fetchSubjects = async () => {
-      try {
-        setSubjectLoading(true);
-        setSubjectError("");
-
-        const response = await api.get(
-          `/subjects/class/${student.classId}`,
-          {
-            params: student.streamId
-              ? { streamId: student.streamId }
-              : {}
-          }
-        );
-
-        setSubjects(response.data.data || []);
-      } catch (error) {
-        console.error("Subject Fetch Error:", error);
-
-        setSubjectError(
-          error.response?.data?.message ||
-          "Subjects load नहीं हो सके।"
-        );
-      } finally {
-        setSubjectLoading(false);
-      }
+    return () => {
+      active = false;
     };
-
-    if (student?.classId) {
-      fetchSubjects();
-    }
-  }, [student?.classId, student?.streamId]);
+  }, [classId]);
 
   // Fetch Chapters when Subject is selected
   useEffect(() => {
-    if (!selectedSubject?._id) return;
+    let active = true;
+
+    if (!selectedSubject?._id) {
+      setChapters([]);
+      return;
+    }
 
     const fetchChapters = async () => {
       try {
@@ -101,206 +88,274 @@ function StudentDashboard({ student, onLogout, onOpenChapter }) {
           `/chapters/subject/${selectedSubject._id}`
         );
 
-        setChapters(response.data.data || []);
+        if (!active) return;
+
+        setChapters(response.data?.data || []);
       } catch (error) {
         console.error("Chapter Fetch Error:", error);
+
+        if (!active) return;
 
         setChapterError(
           error.response?.data?.message ||
           "Chapters load नहीं हो सके।"
         );
       } finally {
-        setChapterLoading(false);
+        if (active) {
+          setChapterLoading(false);
+        }
       }
     };
 
     fetchChapters();
+
+    return () => {
+      active = false;
+    };
   }, [selectedSubject]);
 
-  // Select Subject
   const handleSubjectSelect = (subject) => {
     setSelectedSubject(subject);
   };
 
-  // Back to Subjects
   const handleBackToSubjects = () => {
     setSelectedSubject(null);
     setChapters([]);
     setChapterError("");
   };
 
-  return (
-    <div className="student-dashboard">
+  const styles = {
+    container: {
+      maxWidth: "650px",
+      width: "100%",
+      margin: "20px auto",
+      padding: "15px",
+      boxSizing: "border-box",
+      fontFamily: "Arial, sans-serif",
+      color: "#12345a"
+    },
+    header: {
+      padding: "20px",
+      borderRadius: "14px",
+      background: "linear-gradient(120deg, #12345a, #087e8b)",
+      color: "#ffffff",
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: "12px",
+      flexWrap: "wrap"
+    },
+    logout: {
+      padding: "10px 16px",
+      border: "none",
+      borderRadius: "8px",
+      background: "#ffffff",
+      color: "#12345a",
+      fontWeight: "bold",
+      cursor: "pointer"
+    },
+    card: {
+      marginTop: "16px",
+      padding: "16px",
+      border: "1px solid #dbe3ed",
+      borderRadius: "12px",
+      background: "#ffffff"
+    },
+    subjectButton: {
+      width: "100%",
+      padding: "16px",
+      marginTop: "10px",
+      border: "1px solid #dbe3ed",
+      borderRadius: "10px",
+      background: "#ffffff",
+      color: "#12345a",
+      textAlign: "left",
+      fontSize: "15px",
+      fontWeight: "bold",
+      cursor: "pointer"
+    },
+    chapterButton: {
+      width: "100%",
+      padding: "14px",
+      marginTop: "10px",
+      border: "1px solid #dbe3ed",
+      borderRadius: "10px",
+      background: "#ffffff",
+      color: "#12345a",
+      textAlign: "left",
+      cursor: "pointer"
+    },
+    backButton: {
+      width: "100%",
+      padding: "12px",
+      border: "1px solid #cbd5e1",
+      borderRadius: "9px",
+      background: "#ffffff",
+      color: "#12345a",
+      fontWeight: "bold",
+      cursor: "pointer"
+    },
+    message: {
+      padding: "14px",
+      marginTop: "12px",
+      borderRadius: "9px",
+      background: "#f1f5f9",
+      color: "#475569",
+      textAlign: "center"
+    }
+  };
 
-      <header className="student-dashboard-header">
+  return (
+    <main style={styles.container}>
+
+      {/* Dashboard Header */}
+      <header style={styles.header}>
         <div>
-          <h2>EduPortal Student Dashboard</h2>
-          <p>Welcome, {student?.name}</p>
+          <h2 style={{ margin: "0 0 8px" }}>
+            EduPortal Student Dashboard
+          </h2>
+
+          <p style={{ margin: 0 }}>
+            Welcome, {student?.name || "Student"}
+          </p>
         </div>
 
-        <button onClick={onLogout}>
+        <button
+          style={styles.logout}
+          onClick={onLogout}
+        >
           Logout
         </button>
       </header>
 
-      <main className="student-dashboard-content">
+      {/* Student Profile */}
+      <section style={styles.card}>
+        <h3>Student Profile</h3>
 
-        <h3>Student Panel</h3>
+        <p>
+          <strong>Name:</strong> {student?.name || "N/A"}
+        </p>
 
-        {/* Student Profile */}
-        <div className="student-profile-card">
-          <h4>Student Profile</h4>
+        <p>
+          <strong>Admission Number:</strong>{" "}
+          {student?.admissionNumber || "N/A"}
+        </p>
 
-          <p>
-            <strong>Name:</strong> {student?.name}
-          </p>
+        <p>
+          <strong>Mobile:</strong> {student?.mobile || "N/A"}
+        </p>
 
-          <p>
-            <strong>Admission Number:</strong>{" "}
-            {student?.admissionNumber}
-          </p>
+        <p>
+          <strong>Class:</strong> {className}
+        </p>
 
-          <p>
-            <strong>Mobile:</strong> {student?.mobile}
-          </p>
+        <p>
+          <strong>Assigned Subjects:</strong> {subjects.length}
+        </p>
+      </section>
 
-          <p>
-            <strong>Role:</strong> {student?.role}
-          </p>
+      {classError && (
+        <p style={{ color: "#dc2626" }}>
+          {classError}
+        </p>
+      )}
 
-          <p>
-            <strong>Class:</strong> {className}
-          </p>
+      {/* My Learning */}
+      <section style={styles.card}>
+        <h3>My Learning</h3>
 
-          <p>
-            <strong>Stream:</strong>{" "}
-            {student?.streamId || "Not Assigned"}
-          </p>
-        </div>
+        <p>
+          यहाँ आप अपने आवंटित Subjects, Chapters
+          और Quizzes का अध्ययन कर सकते हैं।
+        </p>
+      </section>
 
-        {classError && (
-          <p style={{ color: "red" }}>{classError}</p>
-        )}
+      {/* My Subjects */}
+      {!selectedSubject && (
+        <section style={styles.card}>
+          <h3>My Subjects</h3>
 
-        {/* My Learning */}
-        <section className="student-learning-section">
-          <h3>My Learning</h3>
-
-          <p>
-            Welcome to EduPortal. यहाँ से आप अपने
-            Class, Subjects, Chapters और Quizzes
-            का अध्ययन कर सकेंगे।
-          </p>
-        </section>
-
-        {/* My Subjects */}
-        {!selectedSubject && (
-          <section className="student-subjects">
-            <h3>My Subjects</h3>
-
-            {subjectLoading && (
-              <p>Loading Subjects...</p>
-            )}
-
-            {subjectError && (
-              <p style={{ color: "red" }}>
-                {subjectError}
+          {subjects.length === 0 ? (
+            <div style={styles.message}>
+              अभी तक आपको कोई Subject आवंटित नहीं किया गया है।
+              कृपया School Admin से संपर्क करें।
+            </div>
+          ) : (
+            <>
+              <p>
+                आपके लिए {subjects.length} Subjects आवंटित हैं।
               </p>
-            )}
 
-            {!subjectLoading &&
-              !subjectError &&
-              subjects.length === 0 && (
-                <p>No Subjects Available.</p>
-              )}
-
-            <div>
               {subjects.map((subject) => (
                 <button
                   key={subject._id}
                   type="button"
+                  style={styles.subjectButton}
                   onClick={() => handleSubjectSelect(subject)}
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    padding: "12px",
-                    margin: "8px 0",
-                    cursor: "pointer"
-                  }}
                 >
-                  {subject.name} →
+                  {subject.name} ({subject.key || "Subject"}) →
                 </button>
               ))}
-            </div>
-          </section>
-        )}
+            </>
+          )}
+        </section>
+      )}
 
-        {/* Selected Subject and Chapters */}
-        {selectedSubject && (
-          <section className="student-chapters">
+      {/* Selected Subject and Chapters */}
+      {selectedSubject && (
+        <section style={styles.card}>
 
+          <button
+            type="button"
+            style={styles.backButton}
+            onClick={handleBackToSubjects}
+          >
+            ← Back to Subjects
+          </button>
+
+          <h3>{selectedSubject.name}</h3>
+
+          <h4>Chapters</h4>
+
+          {chapterLoading && (
+            <p>Loading Chapters...</p>
+          )}
+
+          {chapterError && (
+            <p style={{ color: "#dc2626" }}>
+              {chapterError}
+            </p>
+          )}
+
+          {!chapterLoading &&
+            !chapterError &&
+            chapters.length === 0 && (
+              <div style={styles.message}>
+                इस Subject में अभी कोई Chapter उपलब्ध नहीं है।
+              </div>
+            )}
+
+          {chapters.map((chapter) => (
             <button
+              key={chapter._id}
               type="button"
-              onClick={handleBackToSubjects}
+              style={styles.chapterButton}
+              onClick={() => onOpenChapter(chapter)}
             >
-              ← Back to Subjects
-            </button>
+              <strong>
+                Chapter {chapter.chapterNumber}
+              </strong>
 
-            <h3>
-              {selectedSubject.name}
-            </h3>
-
-            <h4>Chapters</h4>
-
-            {chapterLoading && (
-              <p>Loading Chapters...</p>
-            )}
-
-            {chapterError && (
-              <p style={{ color: "red" }}>
-                {chapterError}
+              <p style={{ marginBottom: 0 }}>
+                {chapter.title}
               </p>
-            )}
+            </button>
+          ))}
 
-            {!chapterLoading &&
-              !chapterError &&
-              chapters.length === 0 && (
-                <p>No Chapters Available.</p>
-              )}
+        </section>
+      )}
 
-            <div>
-              {chapters.map((chapter) => (
-  <button
-    key={chapter._id}
-    type="button"
-    onClick={() => onOpenChapter(chapter)}
-    style={{
-      display: "block",
-      width: "100%",
-      textAlign: "left",
-      padding: "12px",
-      margin: "8px 0",
-      border: "1px solid #ddd",
-      borderRadius: "6px",
-      cursor: "pointer",
-      background: "#fff"
-    }}
-  >
-    <strong>
-      Chapter {chapter.chapterNumber}
-    </strong>
-
-    <p>{chapter.title}</p>
-  </button>
-))}
-
-            </div>
-
-          </section>
-        )}
-
-      </main>
-    </div>
+    </main>
   );
 }
 
