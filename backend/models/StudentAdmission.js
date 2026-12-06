@@ -43,6 +43,14 @@ const studentAdmissionSchema = new mongoose.Schema(
       default: null
     },
 
+    // Subjects selected by School Admin
+    selectedSubjects: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Subject"
+      }
+    ],
+
     registrationPinHash: {
       type: String,
       required: true,
@@ -92,18 +100,13 @@ const studentAdmissionSchema = new mongoose.Schema(
   }
 );
 
-// Admission number must be unique within each school.
+// Admission Number unique within each school
 studentAdmissionSchema.index(
-  {
-    schoolId: 1,
-    admissionNumber: 1
-  },
-  {
-    unique: true
-  }
+  { schoolId: 1, admissionNumber: 1 },
+  { unique: true }
 );
 
-// School-wise admission search.
+// School-wise active student search
 studentAdmissionSchema.index({
   schoolId: 1,
   isActive: 1,
