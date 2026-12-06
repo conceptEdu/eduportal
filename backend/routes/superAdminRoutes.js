@@ -51,6 +51,13 @@ const {
 } = require("../controllers/subjectController");
 
 const {
+  createGlobalSubject,
+  getGlobalSubjects,
+  updateGlobalSubject,
+  updateGlobalSubjectStatus
+} = require("../controllers/globalSubjectController");
+
+const {
   createCurriculumChapter,
   getCurriculumChapters,
   updateCurriculumChapter,
@@ -86,85 +93,42 @@ router.patch("/school-admins/:id/status", updateSchoolAdminStatus);
 
 // Class Master Data Management
 router.post("/classes", createClass);
-
-router.get(
-  "/schools/:schoolId/classes",
-  getSchoolClasses
-);
-
+router.get("/schools/:schoolId/classes", getSchoolClasses);
 router.put("/classes/:id", updateClass);
-
-router.patch(
-  "/classes/:id/status",
-  updateClassStatus
-);
+router.patch("/classes/:id/status", updateClassStatus);
 
 // Section Master Data Management
 router.post("/sections", createSchoolSection);
-
-router.get(
-  "/schools/:schoolId/sections",
-  getSchoolSections
-);
-
-router.put(
-  "/sections/:id",
-  updateSchoolSection
-);
-
-router.patch(
-  "/sections/:id/status",
-  updateSchoolSectionStatus
-);
+router.get("/schools/:schoolId/sections", getSchoolSections);
+router.put("/sections/:id", updateSchoolSection);
+router.patch("/sections/:id/status", updateSchoolSectionStatus);
 
 // Stream Master Data Management
 router.post("/streams", createSchoolStream);
+router.get("/schools/:schoolId/streams", getSchoolStreams);
+router.put("/streams/:id", updateSchoolStream);
+router.patch("/streams/:id/status", updateSchoolStreamStatus);
 
-router.get(
-  "/schools/:schoolId/streams",
-  getSchoolStreams
-);
-
-router.put(
-  "/streams/:id",
-  updateSchoolStream
-);
-
-router.patch(
-  "/streams/:id/status",
-  updateSchoolStreamStatus
-);
-
-// Subject Master Data Management
+// OLD School Subject APIs - temporarily preserved
 router.post("/subjects", createSchoolSubject);
+router.get("/schools/:schoolId/subjects", getSchoolSubjects);
+router.put("/subjects/:id", updateSchoolSubject);
+router.patch("/subjects/:id/status", updateSchoolSubjectStatus);
 
-router.get(
-  "/schools/:schoolId/subjects",
-  getSchoolSubjects
-);
-
-router.put(
-  "/subjects/:id",
-  updateSchoolSubject
-);
-
+// NEW Global Common Subject APIs
+router.post("/global-subjects", createGlobalSubject);
+router.get("/global-subjects", getGlobalSubjects);
+router.put("/global-subjects/:id", updateGlobalSubject);
 router.patch(
-  "/subjects/:id/status",
-  updateSchoolSubjectStatus
+  "/global-subjects/:id/status",
+  updateGlobalSubjectStatus
 );
 
 // Shared Curriculum Chapter Management
 router.post("/chapters", createCurriculumChapter);
-
 router.get("/chapters", getCurriculumChapters);
-
 router.put("/chapters/:id", updateCurriculumChapter);
-
 router.delete("/chapters/:id", deleteCurriculumChapter);
-
-router.patch(
-  "/chapters/:id/status",
-  updateCurriculumChapterStatus
-);
+router.patch("/chapters/:id/status", updateCurriculumChapterStatus);
 
 module.exports = router;
