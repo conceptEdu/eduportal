@@ -186,13 +186,6 @@ function AdminDashboard({ admin, onLogout, onAction }) {
         >
           IV. Delete / Deactivate Student
         </button>
-
-        <button
-          style={styles.button}
-          onClick={() => openAction("assign-student-subjects")}
-        >
-          V. Assign Student Subjects
-        </button>
       </main>
     );
   }
