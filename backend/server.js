@@ -18,6 +18,7 @@ const resultRoutes = require("./routes/resultRoutes");
 const teacherAssignmentRoutes = require("./routes/teacherAssignmentRoutes");
 const studentRoutes = require("./routes/studentRoutes");
 const sectionRoutes = require("./routes/sectionRoutes");
+const schoolSubjectAssignmentRoutes = require("./routes/schoolSubjectAssignmentRoutes");
 
 const classRoutes = require("./routes/classRoutes");
 const streamRoutes = require("./routes/streamRoutes");
@@ -36,9 +37,6 @@ const ROOT_DOMAIN = "portalssp.in";
 // RENDER REVERSE PROXY CONFIGURATION
 // ========================================
 
-// Render is behind a reverse proxy.
-// Trust the immediate proxy so rate limiting
-// can identify the original client IP.
 app.set("trust proxy", 1);
 
 // ========================================
@@ -71,10 +69,8 @@ app.use((req, res, next) => {
 const isAllowedOrigin = (origin) => {
   try {
     const url = new URL(origin);
-
     const hostname = url.hostname.toLowerCase();
 
-    // Only standard HTTPS origins in production.
     if (
       process.env.NODE_ENV === "production" &&
       (url.protocol !== "https:" || url.port !== "")
@@ -82,17 +78,14 @@ const isAllowedOrigin = (origin) => {
       return false;
     }
 
-    // Reject non-standard ports.
     if (url.port) {
       return false;
     }
 
-    // Main Super Admin Portal.
     if (hostname === ROOT_DOMAIN) {
       return true;
     }
 
-    // Only one-level school subdomains.
     const schoolDomainPattern =
       /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.portalssp\.in$/;
 
@@ -109,7 +102,6 @@ const isAllowedOrigin = (origin) => {
 
 app.use(cors({
   origin: (origin, callback) => {
-    // Allow Postman and server-to-server requests.
     if (!origin) {
       return callback(null, true);
     }
@@ -189,7 +181,6 @@ app.get("/api/health", (req, res) => {
 const mainPortalOnly = (req, res, next) => {
   const origin = req.get("origin");
 
-  // Allow Postman/server requests.
   if (!origin) {
     return next();
   }
@@ -239,6 +230,12 @@ app.use("/api", tenantMiddleware);
 // ========================================
 // SCHOOL APIs
 // ========================================
+
+// NEW: Section-wise Common Subject Assignment
+app.use(
+  "/api/school-subjects",
+  schoolSubjectAssignmentRoutes
+);
 
 app.use("/api/classes", classRoutes);
 app.use("/api/streams", streamRoutes);
@@ -290,17 +287,14 @@ app.use((err, req, res, next) => {
     err.status ||
     500;
 
-  // Invalid JSON request.
   if (err.type === "entity.parse.failed") {
     statusCode = 400;
   }
 
-  // Request body too large.
   if (err.type === "entity.too.large") {
     statusCode = 413;
   }
 
-  // Accept only valid HTTP error status codes.
   if (
     !Number.isInteger(statusCode) ||
     statusCode < 400 ||
@@ -337,6 +331,7 @@ const startServer = async () => {
       console.log("Dynamic CORS enabled");
       console.log("Dynamic Multi-School Tenant enabled");
       console.log("Super Admin routes enabled");
+      console.log("School Subject Assignment routes enabled");
       console.log("Render proxy configuration enabled");
       console.log("Security headers enabled");
     });
