@@ -82,12 +82,23 @@ const userSchema = new mongoose.Schema(
       default: null
     },
 
-    // Subjects selected by School Admin
+    // Old subject assignments - kept for compatibility
     selectedSubjects: {
       type: [
         {
           type: mongoose.Schema.Types.ObjectId,
           ref: "Subject"
+        }
+      ],
+      default: []
+    },
+
+    // New common curriculum subject assignments
+    selectedGlobalSubjects: {
+      type: [
+        {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "GlobalSubject"
         }
       ],
       default: []
