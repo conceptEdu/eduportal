@@ -4,250 +4,267 @@ import { useState } from "react";
 function AdminDashboard({ admin, onLogout, onAction }) {
   const [section, setSection] = useState("main");
 
-  const styles = {
-    container: {
-      maxWidth: "500px",
-      width: "100%",
-      margin: "20px auto",
-      padding: "16px",
-      boxSizing: "border-box",
-      fontFamily: "Arial, sans-serif"
-    },
-    heading: {
-      color: "#12345a",
-      textAlign: "center"
-    },
-    welcome: {
-      textAlign: "center",
-      color: "#475569",
-      marginBottom: "22px"
-    },
-    section: {
-      marginBottom: "20px",
-      padding: "14px",
-      border: "1px solid #dbe3ed",
-      borderRadius: "10px"
-    },
-    button: {
-      width: "100%",
-      minHeight: "48px",
-      padding: "12px",
-      marginTop: "9px",
-      border: "1px solid #cbd5e1",
-      borderRadius: "8px",
-      background: "#ffffff",
-      color: "#12345a",
-      fontSize: "15px",
-      fontWeight: "600",
-      textAlign: "left",
-      cursor: "pointer"
-    },
-    logout: {
-      width: "100%",
-      minHeight: "48px",
-      padding: "12px",
-      marginTop: "15px",
-      border: "none",
-      borderRadius: "8px",
-      background: "#dc2626",
-      color: "#ffffff",
-      fontWeight: "bold",
-      cursor: "pointer"
-    }
-  };
-
   const openAction = (action) => {
     if (typeof onAction === "function") {
       onAction(action);
     }
   };
 
-  const handleBack = () => {
-    setSection("main");
+  const handleBack = () => setSection("main");
+
+  const styles = {
+    container: {
+      maxWidth: "520px",
+      width: "100%",
+      minHeight: "85vh",
+      margin: "0 auto",
+      padding: "18px",
+      boxSizing: "border-box",
+      fontFamily: "Arial, sans-serif",
+      color: "#172b4d"
+    },
+    header: {
+      background: "linear-gradient(135deg, #102f50, #176b87)",
+      color: "#ffffff",
+      padding: "25px 20px",
+      borderRadius: "16px",
+      marginBottom: "22px",
+      boxShadow: "0 6px 18px rgba(16,47,80,0.18)"
+    },
+    headerTitle: {
+      margin: "0",
+      fontSize: "23px",
+      fontWeight: "700"
+    },
+    headerText: {
+      margin: "9px 0 0",
+      fontSize: "14px",
+      color: "#dbeafe"
+    },
+    sectionTitle: {
+      fontSize: "19px",
+      fontWeight: "700",
+      margin: "22px 0 12px",
+      color: "#12345a"
+    },
+    menuCard: {
+      display: "flex",
+      alignItems: "center",
+      width: "100%",
+      minHeight: "76px",
+      padding: "13px",
+      marginBottom: "12px",
+      border: "1px solid #e2e8f0",
+      borderRadius: "13px",
+      background: "#ffffff",
+      boxShadow: "0 3px 10px rgba(15,23,42,0.045)",
+      cursor: "pointer",
+      textAlign: "left",
+      boxSizing: "border-box"
+    },
+    iconBox: {
+      width: "45px",
+      height: "45px",
+      minWidth: "45px",
+      borderRadius: "12px",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      background: "#eaf2ff",
+      fontSize: "22px",
+      marginRight: "13px"
+    },
+    menuText: {
+      flex: 1
+    },
+    menuTitle: {
+      fontSize: "15px",
+      fontWeight: "700",
+      color: "#183b60"
+    },
+    menuDescription: {
+      marginTop: "5px",
+      fontSize: "12px",
+      color: "#64748b"
+    },
+    arrow: {
+      fontSize: "22px",
+      color: "#64748b",
+      marginLeft: "8px"
+    },
+    backButton: {
+      width: "100%",
+      minHeight: "45px",
+      padding: "11px",
+      marginBottom: "18px",
+      border: "1px solid #cbd5e1",
+      borderRadius: "10px",
+      background: "#ffffff",
+      color: "#12345a",
+      fontWeight: "700",
+      cursor: "pointer",
+      textAlign: "left"
+    },
+    logout: {
+      width: "100%",
+      minHeight: "48px",
+      padding: "12px",
+      marginTop: "18px",
+      border: "none",
+      borderRadius: "11px",
+      background: "#dc3545",
+      color: "#ffffff",
+      fontSize: "15px",
+      fontWeight: "700",
+      cursor: "pointer"
+    },
+    footer: {
+      textAlign: "center",
+      marginTop: "25px",
+      fontSize: "12px",
+      color: "#94a3b8"
+    }
   };
 
+  const menuButton = (icon, title, description, action) => (
+    <button
+      type="button"
+      style={styles.menuCard}
+      onClick={action}
+    >
+      <span style={styles.iconBox}>{icon}</span>
+
+      <span style={styles.menuText}>
+        <span style={styles.menuTitle}>{title}</span>
+        <div style={styles.menuDescription}>{description}</div>
+      </span>
+
+      <span style={styles.arrow}>›</span>
+    </button>
+  );
+
+  const header = (title, subtitle) => (
+    <header style={styles.header}>
+      <h1 style={styles.headerTitle}>{title}</h1>
+      <p style={styles.headerText}>{subtitle}</p>
+    </header>
+  );
+
+  const backButton = (
+    <button
+      type="button"
+      style={styles.backButton}
+      onClick={handleBack}
+    >
+      ← Back to Dashboard
+    </button>
+  );
+
+  // MANAGE TEACHER
   if (section === "teacher") {
     return (
       <main style={styles.container}>
-        <button style={styles.button} onClick={handleBack}>
-          ← Back to Dashboard
-        </button>
+        {backButton}
+        {header("Manage Teacher", "Teacher account management")}
 
-        <h2 style={styles.heading}>Manage Teacher</h2>
+        {menuButton("➕", "Add Teacher", "Create a new teacher account",
+          () => openAction("create-teacher"))}
 
-        <button
-          style={styles.button}
-          onClick={() => openAction("create-teacher")}
-        >
-          I. Add Teacher
-        </button>
+        {menuButton("🗑️", "Delete Teacher", "Remove a teacher account",
+          () => openAction("delete-teacher"))}
 
-        <button
-          style={styles.button}
-          onClick={() => openAction("delete-teacher")}
-        >
-          II. Delete Teacher
-        </button>
+        {menuButton("✏️", "Update Teacher", "Edit teacher information",
+          () => openAction("update-teacher"))}
 
-        <button
-          style={styles.button}
-          onClick={() => openAction("update-teacher")}
-        >
-          III. Update Teacher
-        </button>
-
-        <button
-          style={styles.button}
-          onClick={() => openAction("view-teachers")}
-        >
-          IV. View Teacher
-        </button>
+        {menuButton("👨‍🏫", "View Teachers", "See all registered teachers",
+          () => openAction("view-teachers"))}
       </main>
     );
   }
 
+  // MANAGE CLERK
   if (section === "clerk") {
     return (
       <main style={styles.container}>
-        <button style={styles.button} onClick={handleBack}>
-          ← Back to Dashboard
-        </button>
+        {backButton}
+        {header("Manage Clerk", "Clerk account management")}
 
-        <h2 style={styles.heading}>Manage Clerk</h2>
+        {menuButton("➕", "Add Clerk", "Create a clerk account",
+          () => openAction("add-clerk"))}
 
-        <button
-          style={styles.button}
-          onClick={() => openAction("add-clerk")}
-        >
-          I. Add Clerk
-        </button>
+        {menuButton("🗑️", "Delete Clerk", "Remove a clerk account",
+          () => openAction("delete-clerk"))}
 
-        <button
-          style={styles.button}
-          onClick={() => openAction("delete-clerk")}
-        >
-          II. Delete Clerk
-        </button>
+        {menuButton("✏️", "Update Clerk", "Edit clerk information",
+          () => openAction("update-clerk"))}
 
-        <button
-          style={styles.button}
-          onClick={() => openAction("update-clerk")}
-        >
-          III. Update Clerk
-        </button>
+        {menuButton("👤", "View Clerks", "See all registered clerks",
+          () => openAction("view-clerks"))}
 
-        <button
-          style={styles.button}
-          onClick={() => openAction("view-clerks")}
-        >
-          IV. View Clerk
-        </button>
-
-        <p style={{ color: "#64748b", fontSize: "13px" }}>
+        <p style={styles.footer}>
           Clerk Backend और स्क्रीन बाद में बनाए जाएँगे।
         </p>
       </main>
     );
   }
 
+  // MANAGE STUDENTS
   if (section === "students") {
     return (
       <main style={styles.container}>
-        <button style={styles.button} onClick={handleBack}>
-          ← Back to Dashboard
-        </button>
+        {backButton}
+        {header("Manage Students", "Student admission and records")}
 
-        <h2 style={styles.heading}>Manage Students</h2>
+        {menuButton("➕", "Add Student", "Register a new student",
+          () => openAction("add-student"))}
 
-        <button
-          style={styles.button}
-          onClick={() => openAction("add-student")}
-        >
-          I. Add Student
-        </button>
+        {menuButton("👨‍🎓", "View Students", "Search and manage student records",
+          () => openAction("view-students"))}
 
-        <button
-          style={styles.button}
-          onClick={() => openAction("view-students")}
-        >
-          II. View Students
-        </button>
+        {menuButton("✏️", "Update Student", "Find and edit student details",
+          () => openAction("view-students"))}
 
-        <button
-          style={styles.button}
-          onClick={() => openAction("view-students")}
-        >
-          III. Update Student
-        </button>
-
-        <button
-          style={styles.button}
-          onClick={() => openAction("delete-student")}
-        >
-          IV. Delete / Deactivate Student
-        </button>
+        {menuButton("🗑️", "Delete / Deactivate Student", "Manage student status",
+          () => openAction("delete-student"))}
       </main>
     );
   }
 
+  // MAIN ADMIN DASHBOARD
   return (
     <main style={styles.container}>
-      <h1 style={styles.heading}>Admin Dashboard</h1>
+      {header(
+        "Admin Dashboard",
+        `Welcome, ${admin?.name || "Administrator"}`
+      )}
 
-      <p style={styles.welcome}>
-        Welcome, {admin?.name || "Administrator"}
-      </p>
+      <h2 style={styles.sectionTitle}>Administration</h2>
 
-      <section style={styles.section}>
-        <h3>1. Manage Teacher</h3>
+      {menuButton("👨‍🏫", "Manage Teacher", "Add, update, delete and view teachers",
+        () => setSection("teacher"))}
 
-        <button
-          style={styles.button}
-          onClick={() => setSection("teacher")}
-        >
-          Manage Teacher →
-        </button>
-      </section>
+      {menuButton("👤", "Manage Clerk", "Manage clerk accounts",
+        () => setSection("clerk"))}
 
-      <section style={styles.section}>
-        <h3>2. Manage Clerk</h3>
+      {menuButton("🎓", "Manage Students", "Admission and student records",
+        () => setSection("students"))}
 
-        <button
-          style={styles.button}
-          onClick={() => setSection("clerk")}
-        >
-          Manage Clerk →
-        </button>
-      </section>
+      <h2 style={styles.sectionTitle}>Academic Management</h2>
 
-      <section style={styles.section}>
-        <h3>3. Manage Students</h3>
-
-        <button
-          style={styles.button}
-          onClick={() => setSection("students")}
-        >
-          Manage Students →
-        </button>
-      </section>
-
-      <section style={styles.section}>
-        <h3>4. Teacher Assignments</h3>
-
-        <button
-          style={styles.button}
-          onClick={() => openAction("teacher-assignments")}
-        >
-          Teacher Assignments →
-        </button>
-      </section>
+      {menuButton("📚", "Teacher Assignments", "Assign classes and sections to teachers",
+        () => openAction("teacher-assignments"))}
 
       <button
+        type="button"
         style={styles.logout}
         onClick={onLogout}
       >
-        5. Logout
+        ↪ Logout
       </button>
+
+      <div style={styles.footer}>
+        EduPortal School Management System
+      </div>
     </main>
   );
 }
