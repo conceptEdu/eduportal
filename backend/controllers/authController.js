@@ -218,7 +218,9 @@ const loginStudent = async (req, res) => {
       mobile: cleanMobile,
       role: "student",
       isActive: true
-    }).select("+password");
+    })
+      .select("+password")
+      .populate("selectedSubjects", "name key");
 
     if (!student) {
       return res.status(401).json({
@@ -262,7 +264,8 @@ const loginStudent = async (req, res) => {
         schoolId: student.schoolId,
         classId: student.classId,
         sectionId: student.sectionId,
-        streamId: student.streamId
+        streamId: student.streamId,
+        selectedSubjects: student.selectedSubjects || []
       }
     });
 
