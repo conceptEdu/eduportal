@@ -43,11 +43,19 @@ const studentAdmissionSchema = new mongoose.Schema(
       default: null
     },
 
-    // Subjects selected by School Admin
+    // Old subject assignments - kept for compatibility
     selectedSubjects: [
       {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Subject"
+      }
+    ],
+
+    // New common curriculum subject assignments
+    selectedGlobalSubjects: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "GlobalSubject"
       }
     ],
 
