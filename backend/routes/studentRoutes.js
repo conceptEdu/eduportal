@@ -10,6 +10,11 @@ const {
   updateStudentStatus
 } = require("../controllers/studentController");
 
+const {
+  getStudentSubjects,
+  assignStudentSubjects
+} = require("../controllers/studentSubjectController");
+
 const { protect } = require("../middlewares/authMiddleware");
 const { authorize } = require("../middlewares/roleMiddleware");
 
@@ -50,7 +55,29 @@ router.get(
 );
 
 // ======================================
-// 4. UPDATE STUDENT
+// 4. GET STUDENT SUBJECTS
+// Admin only
+// ======================================
+
+router.get(
+  "/:id/:recordType/subjects",
+  authorize("admin"),
+  getStudentSubjects
+);
+
+// ======================================
+// 5. ASSIGN / UPDATE STUDENT SUBJECTS
+// Admin only
+// ======================================
+
+router.put(
+  "/:id/:recordType/subjects",
+  authorize("admin"),
+  assignStudentSubjects
+);
+
+// ======================================
+// 6. UPDATE STUDENT
 // Admin only
 // ======================================
 
@@ -61,7 +88,7 @@ router.put(
 );
 
 // ======================================
-// 5. ACTIVATE / DEACTIVATE STUDENT
+// 7. ACTIVATE / DEACTIVATE STUDENT
 // Admin only
 // ======================================
 
