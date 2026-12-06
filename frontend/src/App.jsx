@@ -23,6 +23,7 @@ import ViewStudents from "./pages/ViewStudents";
 import UpdateStudent from "./pages/UpdateStudent";
 import DeleteStudent from "./pages/DeleteStudent";
 import AssignStudentSubjects from "./pages/AssignStudentSubjects";
+import ManageSectionSubjects from "./pages/ManageSectionSubjects";
 
 import StudentRegistration from "./components/StudentRegistration";
 import StudentLogin from "./components/StudentLogin";
@@ -303,7 +304,10 @@ function App() {
       "view-students": "view-students",
       "delete-student": "delete-students",
 
-      "assign-student-subjects": "assign-student-subjects"
+      "assign-student-subjects": "assign-student-subjects",
+
+      // Section-wise Subject Management
+      "manage-section-subjects": "manage-section-subjects"
     };
 
     if (actionSteps[action]) {
@@ -611,6 +615,13 @@ function App() {
         <AssignStudentSubjects
           student={selectedStudent}
           onBack={() => setStep("view-students")}
+          onHome={() => setStep("admin-dashboard")}
+        />
+      )}
+
+      {step === "manage-section-subjects" && admin && (
+        <ManageSectionSubjects
+          onBack={() => setStep("admin-dashboard")}
           onHome={() => setStep("admin-dashboard")}
         />
       )}
