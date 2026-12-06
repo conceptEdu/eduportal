@@ -34,12 +34,13 @@ function AdminDashboard({ admin, onLogout, onAction }) {
     headerTitle: {
       margin: "0",
       fontSize: "23px",
-      fontWeight: "700"
+      fontWeight: "700",
+      color: "#ffffff"
     },
     headerText: {
       margin: "9px 0 0",
       fontSize: "14px",
-      color: "#dbeafe"
+      color: "#ffffff"
     },
     sectionTitle: {
       fontSize: "19px",
@@ -160,7 +161,6 @@ function AdminDashboard({ admin, onLogout, onAction }) {
     </button>
   );
 
-  // MANAGE TEACHER
   if (section === "teacher") {
     return (
       <main style={styles.container}>
@@ -182,7 +182,6 @@ function AdminDashboard({ admin, onLogout, onAction }) {
     );
   }
 
-  // MANAGE CLERK
   if (section === "clerk") {
     return (
       <main style={styles.container}>
@@ -208,7 +207,6 @@ function AdminDashboard({ admin, onLogout, onAction }) {
     );
   }
 
-  // MANAGE STUDENTS
   if (section === "students") {
     return (
       <main style={styles.container}>
@@ -230,7 +228,6 @@ function AdminDashboard({ admin, onLogout, onAction }) {
     );
   }
 
-  // MAIN ADMIN DASHBOARD
   return (
     <main style={styles.container}>
       {header(
