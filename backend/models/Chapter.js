@@ -116,4 +116,8 @@ chapterSchema.index({
   isActive: 1
 });
 
-module.exports = mongoose.model("Chapter", chapterSchema);
+module.exports = mongoose.model(
+  "Chapter",
+  chapterSchema,
+  "curriculum_chapters"
+);
