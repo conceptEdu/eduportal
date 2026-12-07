@@ -37,6 +37,7 @@ import ManageClasses from "./pages/ManageClasses";
 import ManageSections from "./pages/ManageSections";
 import ManageStreams from "./pages/ManageStreams";
 import ManageSubjects from "./pages/ManageSubjects";
+import ManageGlobalSubjects from "./pages/ManageGlobalSubjects";
 import ManageChapters from "./pages/ManageChapters";
 
 import CreateSchoolAdmin from "./pages/CreateSchoolAdmin";
@@ -177,8 +178,8 @@ function App() {
       "manage-sections": "manage-sections",
       "manage-streams": "manage-streams",
       "manage-subjects": "manage-subjects",
+      "manage-global-subjects": "manage-global-subjects",
 
-      // Shared Curriculum Chapter Management
       "manage-chapters": "manage-chapters"
     };
 
@@ -305,8 +306,6 @@ function App() {
       "delete-student": "delete-students",
 
       "assign-student-subjects": "assign-student-subjects",
-
-      // Section-wise Subject Management
       "manage-section-subjects": "manage-section-subjects"
     };
 
@@ -466,7 +465,13 @@ function App() {
           />
         )}
 
-        {/* Shared Curriculum Chapter Management */}
+        {mainPortalStep === "manage-global-subjects" && superAdmin && (
+          <ManageGlobalSubjects
+            onBack={() => setMainPortalStep("superadmin-dashboard")}
+            onHome={() => setMainPortalStep("superadmin-dashboard")}
+          />
+        )}
+
         {mainPortalStep === "manage-chapters" && superAdmin && (
           <ManageChapters
             onBack={() => setMainPortalStep("superadmin-dashboard")}
