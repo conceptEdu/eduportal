@@ -38,6 +38,8 @@ import ManageSections from "./pages/ManageSections";
 import ManageStreams from "./pages/ManageStreams";
 import ManageSubjects from "./pages/ManageSubjects";
 import ManageGlobalSubjects from "./pages/ManageGlobalSubjects";
+import ManageGlobalClasses from "./pages/ManageGlobalClasses";
+import ManageGlobalStreams from "./pages/ManageGlobalStreams";
 import ManageChapters from "./pages/ManageChapters";
 
 import CreateSchoolAdmin from "./pages/CreateSchoolAdmin";
@@ -178,6 +180,9 @@ function App() {
       "manage-sections": "manage-sections",
       "manage-streams": "manage-streams",
       "manage-subjects": "manage-subjects",
+
+      "manage-global-classes": "manage-global-classes",
+      "manage-global-streams": "manage-global-streams",
       "manage-global-subjects": "manage-global-subjects",
 
       "manage-chapters": "manage-chapters"
@@ -453,6 +458,20 @@ function App() {
 
         {mainPortalStep === "manage-streams" && superAdmin && (
           <ManageStreams
+            onBack={() => setMainPortalStep("superadmin-dashboard")}
+            onHome={() => setMainPortalStep("superadmin-dashboard")}
+          />
+        )}
+
+        {mainPortalStep === "manage-global-classes" && superAdmin && (
+          <ManageGlobalClasses
+            onBack={() => setMainPortalStep("superadmin-dashboard")}
+            onHome={() => setMainPortalStep("superadmin-dashboard")}
+          />
+        )}
+
+        {mainPortalStep === "manage-global-streams" && superAdmin && (
+          <ManageGlobalStreams
             onBack={() => setMainPortalStep("superadmin-dashboard")}
             onHome={() => setMainPortalStep("superadmin-dashboard")}
           />
