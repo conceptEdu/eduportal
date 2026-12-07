@@ -58,6 +58,20 @@ const {
 } = require("../controllers/globalSubjectController");
 
 const {
+  createGlobalClass,
+  getGlobalClasses,
+  updateGlobalClass,
+  updateGlobalClassStatus
+} = require("../controllers/globalClassController");
+
+const {
+  createGlobalStream,
+  getGlobalStreams,
+  updateGlobalStream,
+  updateGlobalStreamStatus
+} = require("../controllers/globalStreamController");
+
+const {
   createCurriculumChapter,
   getCurriculumChapters,
   updateCurriculumChapter,
@@ -109,13 +123,26 @@ router.put("/school-admins/:id", updateSchoolAdmin);
 router.patch("/school-admins/:id/status", updateSchoolAdminStatus);
 
 // =====================================
-// CLASS MASTER DATA MANAGEMENT
+// OLD SCHOOL-WISE CLASS APIs
+// Preserved for existing records
 // =====================================
 
 router.post("/classes", createClass);
 router.get("/schools/:schoolId/classes", getSchoolClasses);
 router.put("/classes/:id", updateClass);
 router.patch("/classes/:id/status", updateClassStatus);
+
+// =====================================
+// GLOBAL CLASS MASTER APIs
+// =====================================
+
+router.post("/global-classes", createGlobalClass);
+router.get("/global-classes", getGlobalClasses);
+router.put("/global-classes/:id", updateGlobalClass);
+router.patch(
+  "/global-classes/:id/status",
+  updateGlobalClassStatus
+);
 
 // =====================================
 // SECTION MASTER DATA MANAGEMENT
@@ -127,13 +154,26 @@ router.put("/sections/:id", updateSchoolSection);
 router.patch("/sections/:id/status", updateSchoolSectionStatus);
 
 // =====================================
-// STREAM MASTER DATA MANAGEMENT
+// OLD SCHOOL-WISE STREAM APIs
+// Preserved for existing records
 // =====================================
 
 router.post("/streams", createSchoolStream);
 router.get("/schools/:schoolId/streams", getSchoolStreams);
 router.put("/streams/:id", updateSchoolStream);
 router.patch("/streams/:id/status", updateSchoolStreamStatus);
+
+// =====================================
+// GLOBAL STREAM MASTER APIs
+// =====================================
+
+router.post("/global-streams", createGlobalStream);
+router.get("/global-streams", getGlobalStreams);
+router.put("/global-streams/:id", updateGlobalStream);
+router.patch(
+  "/global-streams/:id/status",
+  updateGlobalStreamStatus
+);
 
 // =====================================
 // OLD SCHOOL SUBJECT APIs
