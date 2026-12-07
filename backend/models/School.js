@@ -30,6 +30,28 @@ const schoolSchema = new mongoose.Schema(
       unique: true
     },
 
+    // Global Curriculum Settings
+    state: {
+      type: String,
+      required: true,
+      trim: true,
+      default: "Jharkhand"
+    },
+
+    board: {
+      type: String,
+      required: true,
+      trim: true,
+      default: "JAC"
+    },
+
+    academicSession: {
+      type: String,
+      required: true,
+      trim: true,
+      default: "2026-27"
+    },
+
     isActive: {
       type: Boolean,
       default: true
@@ -50,6 +72,14 @@ const schoolSchema = new mongoose.Schema(
 schoolSchema.index({
   isActive: 1,
   name: 1
+});
+
+// Search schools by curriculum
+schoolSchema.index({
+  state: 1,
+  board: 1,
+  academicSession: 1,
+  isActive: 1
 });
 
 module.exports = mongoose.model("School", schoolSchema);
