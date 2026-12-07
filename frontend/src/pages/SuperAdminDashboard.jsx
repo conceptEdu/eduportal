@@ -45,9 +45,17 @@ function SuperAdminDashboard({ admin, onLogout, onAction }) {
     academic: {
       title: "Academic Master Data",
       actions: [
-        { label: "📚 Manage Classes", action: "manage-classes" },
+        {
+          label: "🌐 Global Class Master",
+          action: "manage-global-classes"
+        },
+        {
+          label: "🌐 Global Stream Master",
+          action: "manage-global-streams"
+        },
+        { label: "📚 Manage Classes (Old)", action: "manage-classes" },
         { label: "📖 Manage Sections", action: "manage-sections" },
-        { label: "🎓 Manage Streams", action: "manage-streams" },
+        { label: "🎓 Manage Streams (Old)", action: "manage-streams" },
         {
           label: "🌐 Global Subject Master",
           action: "manage-global-subjects"
