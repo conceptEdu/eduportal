@@ -53,17 +53,17 @@ function SuperAdminDashboard({ admin, onLogout, onAction }) {
           label: "🌐 Global Stream Master",
           action: "manage-global-streams"
         },
-        { label: "📚 Manage Classes (Old)", action: "manage-classes" },
-        { label: "📖 Manage Sections", action: "manage-sections" },
-        { label: "🎓 Manage Streams (Old)", action: "manage-streams" },
         {
           label: "🌐 Global Subject Master",
           action: "manage-global-subjects"
         },
-        { label: "📘 Manage Subjects (Old)", action: "manage-subjects" },
         {
-          label: "📚 Manage JAC Chapters",
-          action: "manage-chapters"
+          label: "🌐 Global Section Master",
+          action: "manage-global-sections"
+        },
+        {
+          label: "🌐 Global Chapter Master",
+          action: "manage-global-chapters"
         }
       ]
     }
