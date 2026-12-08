@@ -7,18 +7,15 @@ const API_URL = "https://eduportal-backend-5ju8.onrender.com/api";
 const getErrorMessage = (error) => {
   if (!error.response) {
     return error.message === "Network Error"
-      ? "Backend से संपर्क नहीं हो पाया। Internet और Backend जाँचें।"
+      ? "Backend से संपर्क नहीं हो पाया।"
       : error.message || "Request सफल नहीं हुआ।";
   }
 
-  const status = error.response.status;
-  const message =
+  return `API Error (${error.response.status}): ${
     error.response.data?.message ||
     error.response.data?.error ||
-    error.response.statusText ||
-    "Unknown API Error";
-
-  return `API Error (${status}): ${message}`;
+    error.response.statusText
+  }`;
 };
 
 function ManageGlobalClasses({ onBack, onHome }) {
@@ -27,7 +24,6 @@ function ManageGlobalClasses({ onBack, onHome }) {
 
   const [classes, setClasses] = useState([]);
   const [classNumber, setClassNumber] = useState("");
-  const [hasStreams, setHasStreams] = useState(false);
 
   const [editingId, setEditingId] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -59,76 +55,100 @@ function ManageGlobalClasses({ onBack, onHome }) {
     heading: {
       textAlign: "center",
       fontSize: "23px",
-      color: "#12345a"
-    },
-    button: {
-      width: "100%",
-      minHeight: "46px",
-      padding: "11px",
-      marginTop: "9px",
-      border: "1px solid #cbd5e1",
-      borderRadius: "8px",
-      background: "#ffffff",
       color: "#12345a",
-      fontWeight: "600",
-      cursor: "pointer"
+      marginBottom: "8px"
+    },
+    description: {
+      textAlign: "center",
+      color: "#64748b",
+      marginBottom: "22px"
     },
     input: {
       width: "100%",
       minHeight: "46px",
-      padding: "10px",
+      padding: "10px 13px",
       boxSizing: "border-box",
       border: "1px solid #cbd5e1",
-      borderRadius: "8px",
+      borderRadius: "7px",
       background: "#ffffff",
-      fontSize: "15px"
+      fontSize: "15px",
+      color: "#1e293b"
     },
     label: {
       display: "block",
       fontWeight: "600",
-      marginBottom: "7px",
-      fontSize: "14px"
+      marginBottom: "8px",
+      fontSize: "14px",
+      color: "#334155"
     },
     field: {
-      marginBottom: "16px"
+      marginBottom: "17px"
     },
     primary: {
       width: "100%",
       minHeight: "48px",
       border: "none",
-      borderRadius: "8px",
+      borderRadius: "7px",
       background: "#12345a",
       color: "#ffffff",
       fontWeight: "bold",
       fontSize: "15px",
       cursor: "pointer"
     },
-    item: {
-      padding: "13px",
-      marginTop: "12px",
-      border: "1px solid #dbe3ed",
-      borderRadius: "9px",
-      background: "#ffffff"
+    secondary: {
+      width: "100%",
+      minHeight: "44px",
+      padding: "10px",
+      border: "1px solid #cbd5e1",
+      borderRadius: "7px",
+      background: "#ffffff",
+      color: "#12345a",
+      fontWeight: "600",
+      cursor: "pointer"
     },
     message: {
       padding: "11px",
       margin: "12px 0",
-      borderRadius: "8px",
+      borderRadius: "7px",
       fontSize: "14px"
     },
-    checkboxRow: {
+    listItem: {
+      padding: "13px 0",
+      borderBottom: "1px solid #dbe3ed"
+    },
+    itemTitle: {
+      fontWeight: "700",
+      color: "#12345a",
+      fontSize: "16px"
+    },
+    itemDetails: {
+      color: "#64748b",
+      fontSize: "13px",
+      marginTop: "6px",
+      lineHeight: "1.7"
+    },
+    actionRow: {
       display: "flex",
-      alignItems: "center",
-      gap: "10px",
-      marginBottom: "16px",
-      fontSize: "14px"
+      gap: "8px",
+      marginTop: "10px"
+    },
+    smallButton: {
+      flex: 1,
+      minHeight: "38px",
+      padding: "7px",
+      border: "1px solid #cbd5e1",
+      borderRadius: "6px",
+      background: "#ffffff",
+      color: "#12345a",
+      fontWeight: "600",
+      fontSize: "13px",
+      cursor: "pointer"
     }
   };
 
   const resetForm = () => {
     setEditingId(null);
     setClassNumber("");
-    setHasStreams(false);
   };
 
   const fetchClasses = async () => {
@@ -138,31 +158,28 @@ function ManageGlobalClasses({ onBack, onHome }) {
 
     if (!token) {
       setClasses([]);
-      setError(
-        "Super Admin Token नहीं मिला। कृपया Logout करके दोबारा Login करें।"
-      );
+      setError("Super Admin Token नहीं मिला। दोबारा Login करें।");
       setLoading(false);
       return;
     }
 
     try {
-      const response = await api.get("/super-admin/global-classes", {
-        params: { state, board }
-      });
+      const response = await api.get(
+        "/super-admin/global-classes",
+        { params: { state, board } }
+      );
 
       const records = response.data?.data;
 
       if (!Array.isArray(records)) {
-        throw new Error(
-          "API Response में data Array नहीं मिला। Backend Response जाँचें।"
-        );
+        throw new Error("Backend Response में सही data नहीं मिला।");
       }
 
       setClasses(records);
       setLastLoaded(new Date().toLocaleTimeString());
 
       if (records.length === 0) {
-        setSuccess("API सफल है, लेकिन इस State और Board के लिए कोई Global Class नहीं मिली।");
+        setSuccess("इस State और Board के लिए कोई Global Class नहीं मिली।");
       }
     } catch (err) {
       setClasses([]);
@@ -177,19 +194,16 @@ function ManageGlobalClasses({ onBack, onHome }) {
     fetchClasses();
   }, [state, board]);
 
-  const handleClassNumberChange = (value) => {
-    setClassNumber(value);
-    setHasStreams(value === "11" || value === "12");
-  };
-
   const handleSubmit = async (event) => {
     event.preventDefault();
 
     setError("");
     setSuccess("");
 
-    if (!classNumber) {
-      setError("Class Number अनिवार्य है।");
+    const number = Number(classNumber);
+
+    if (!Number.isInteger(number) || number < 1 || number > 12) {
+      setError("Class Number 1 से 12 के बीच होना चाहिए।");
       return;
     }
 
@@ -197,10 +211,10 @@ function ManageGlobalClasses({ onBack, onHome }) {
 
     try {
       const payload = {
-        state,
-        board,
-        classNumber: Number(classNumber),
-        hasStreams
+        state: state.trim(),
+        board: board.trim(),
+        classNumber: number,
+        hasStreams: number === 11 || number === 12
       };
 
       if (editingId) {
@@ -236,8 +250,6 @@ function ManageGlobalClasses({ onBack, onHome }) {
   const handleEdit = (item) => {
     setEditingId(item._id);
     setClassNumber(String(item.classNumber));
-    setHasStreams(Boolean(item.hasStreams));
-
     setError("");
     setSuccess("");
 
@@ -250,11 +262,13 @@ function ManageGlobalClasses({ onBack, onHome }) {
   const handleStatus = async (item) => {
     const nextStatus = !item.isActive;
 
-    if (!window.confirm(
-      `Class ${item.classNumber} को ${nextStatus ? "Activate" : "Deactivate"} करना चाहते हैं?`
-    )) {
-      return;
-    }
+    const confirmed = window.confirm(
+      `Class ${item.classNumber} को ${
+        nextStatus ? "Activate" : "Deactivate"
+      } करना चाहते हैं?`
+    );
+
+    if (!confirmed) return;
 
     setError("");
     setSuccess("");
@@ -266,7 +280,7 @@ function ManageGlobalClasses({ onBack, onHome }) {
       );
 
       setSuccess(
-        response.data?.message || "Global Class Status Update हो गया।"
+        response.data?.message || "Status Update हो गया।"
       );
 
       await fetchClasses();
@@ -278,14 +292,19 @@ function ManageGlobalClasses({ onBack, onHome }) {
 
   return (
     <main style={styles.container}>
-      <button type="button" style={styles.button} onClick={onBack}>
+
+      <button
+        type="button"
+        style={styles.secondary}
+        onClick={onBack}
+      >
         ← Back
       </button>
 
       <h2 style={styles.heading}>Global Class Master</h2>
 
-      <p>
-        यह Class Master सभी Tenants के लिए साझा रहेगा।
+      <p style={styles.description}>
+        Common Classes for All Schools
       </p>
 
       {error && (
@@ -297,8 +316,7 @@ function ManageGlobalClasses({ onBack, onHome }) {
             color: "#991b1b"
           }}
         >
-          <strong>समस्या:</strong>
-          <p>{error}</p>
+          {error}
         </div>
       )}
 
@@ -315,156 +333,178 @@ function ManageGlobalClasses({ onBack, onHome }) {
         </div>
       )}
 
-      <div style={styles.field}>
-        <label style={styles.label}>State *</label>
-        <input
-          style={styles.input}
-          value={state}
-          onChange={(e) => setState(e.target.value)}
-          disabled={submitting || loading}
-        />
-      </div>
+      <form onSubmit={handleSubmit}>
 
-      <div style={styles.field}>
-        <label style={styles.label}>Board *</label>
-        <input
-          style={styles.input}
-          value={board}
-          onChange={(e) => setBoard(e.target.value)}
-          disabled={submitting || loading}
-        />
-      </div>
+        <div style={styles.field}>
+          <label style={styles.label}>State *</label>
 
-      <section style={styles.item}>
-        <h3>
-          {editingId ? "Update Global Class" : "Create Global Class"}
-        </h3>
-
-        <form onSubmit={handleSubmit}>
-          <div style={styles.field}>
-            <label style={styles.label}>Class Number *</label>
-
-            <select
-              style={styles.input}
-              value={classNumber}
-              onChange={(e) => handleClassNumberChange(e.target.value)}
-              required
-              disabled={submitting}
-            >
-              <option value="">Select Class</option>
-
-              {Array.from({ length: 12 }, (_, index) => index + 1).map((number) => (
-  <option key={number} value={number}>
-    Class {number}
-  </option>
-))}
-            </select>
-          </div>
-
-          <label style={styles.checkboxRow}>
-            <input
-              type="checkbox"
-              checked={hasStreams}
-              onChange={(e) => setHasStreams(e.target.checked)}
-              disabled={submitting}
-            />
-            This Class has Streams
-          </label>
-
-          <button
-            type="submit"
-            style={styles.primary}
-            disabled={submitting}
-          >
-            {submitting
-              ? "Please Wait..."
-              : editingId
-                ? "Update Global Class"
-                : "Create Global Class"}
-          </button>
-
-          {editingId && (
-            <button
-              type="button"
-              style={styles.button}
-              onClick={resetForm}
-              disabled={submitting}
-            >
-              Cancel Update
-            </button>
-          )}
-        </form>
-      </section>
-
-      <section style={{ marginTop: "24px" }}>
-        <h3>Global Classes</h3>
-
-        <button
-          type="button"
-          style={styles.primary}
-          onClick={fetchClasses}
-          disabled={loading || submitting}
-        >
-          {loading ? "Loading..." : "↻ Refresh / Load Classes"}
-        </button>
-
-        <div style={styles.message}>
-          **Total Global Classes:** {classes.length}
-          {lastLoaded && (
-            <p>Last Loaded: {lastLoaded}</p>
-          )}
+          <input
+            style={styles.input}
+            value={state}
+            onChange={(e) => setState(e.target.value)}
+            required
+            disabled={submitting || loading}
+          />
         </div>
 
-        {loading && <p>Loading Classes from Backend...</p>}
+        <div style={styles.field}>
+          <label style={styles.label}>Board *</label>
 
-        {!loading && !error && classes.length === 0 && (
-          <p>No Global Classes found for this State and Board.</p>
+          <input
+            style={styles.input}
+            value={board}
+            onChange={(e) => setBoard(e.target.value)}
+            required
+            disabled={submitting || loading}
+          />
+        </div>
+
+        <div style={styles.field}>
+          <label style={styles.label}>Class Number *</label>
+
+          <input
+            type="number"
+            style={styles.input}
+            value={classNumber}
+            onChange={(e) => setClassNumber(e.target.value)}
+            placeholder="Example: 1"
+            min="1"
+            max="12"
+            step="1"
+            required
+            disabled={submitting}
+          />
+        </div>
+
+        <div
+          style={{
+            ...styles.message,
+            background: "#eaf2ff",
+            color: "#12345a"
+          }}
+        >
+          Streams: {
+            classNumber === "11" || classNumber === "12"
+              ? "Enabled"
+              : classNumber
+                ? "Disabled"
+                : "Class Number भरने पर निर्धारित होगा"
+          }
+        </div>
+
+        <button
+          type="submit"
+          style={styles.primary}
+          disabled={submitting}
+        >
+          {submitting
+            ? "Please Wait..."
+            : editingId
+              ? "Update Global Class"
+              : "Add Global Class"}
+        </button>
+
+        {editingId && (
+          <button
+            type="button"
+            style={{ ...styles.secondary, marginTop: "9px" }}
+            onClick={resetForm}
+            disabled={submitting}
+          >
+            Cancel Update
+          </button>
         )}
 
-        {!loading && classes.map((item) => (
-          <article key={item._id} style={styles.item}>
-            <strong>Class {item.classNumber}</strong>
+      </form>
 
-            <p>
-              State: {item.state} | Board: {item.board}
-            </p>
+      <hr
+        style={{
+          margin: "26px 0",
+          border: "none",
+          borderTop: "1px solid #cbd5e1"
+        }}
+      />
 
-            <p>
-              Streams: {item.hasStreams ? "Enabled" : "Disabled"}
-            </p>
+      <h3 style={styles.heading}>Global Class List</h3>
 
-            <p>
-              Status: {item.isActive ? "Active" : "Inactive"}
-            </p>
+      <button
+        type="button"
+        style={styles.primary}
+        onClick={fetchClasses}
+        disabled={loading || submitting}
+      >
+        {loading ? "Loading..." : "↻ Refresh / Load Classes"}
+      </button>
+
+      <p style={{ textAlign: "center", color: "#64748b" }}>
+        Total Global Classes: {classes.length}
+        {lastLoaded && (
+          <>
+            <br />
+            Last Loaded: {lastLoaded}
+          </>
+        )}
+      </p>
+
+      {loading && (
+        <p style={{ textAlign: "center" }}>
+          Loading Classes...
+        </p>
+      )}
+
+      {!loading && !error && classes.length === 0 && (
+        <p style={{ textAlign: "center" }}>
+          No Global Classes found.
+        </p>
+      )}
+
+      {!loading && classes.map((item) => (
+        <div key={item._id} style={styles.listItem}>
+
+          <div style={styles.itemTitle}>
+            Class {item.classNumber}
+          </div>
+
+          <div style={styles.itemDetails}>
+            State: {item.state} | Board: {item.board}
+            <br />
+            Streams: {item.hasStreams ? "Enabled" : "Disabled"}
+            <br />
+            Status: {item.isActive ? "Active" : "Inactive"}
+          </div>
+
+          <div style={styles.actionRow}>
 
             <button
               type="button"
-              style={styles.button}
+              style={styles.smallButton}
               onClick={() => handleEdit(item)}
               disabled={!item.isActive || submitting}
             >
-              Update Class
+              Update
             </button>
 
             <button
               type="button"
-              style={styles.button}
+              style={styles.smallButton}
               onClick={() => handleStatus(item)}
               disabled={submitting}
             >
               {item.isActive ? "Deactivate" : "Activate"}
             </button>
-          </article>
-        ))}
-      </section>
+
+          </div>
+        </div>
+      ))}
 
       <button
         type="button"
-        style={{ ...styles.button, marginTop: "22px" }}
+        style={{ ...styles.secondary, marginTop: "25px" }}
         onClick={onHome}
       >
         Home – Super Admin Dashboard
       </button>
+
     </main>
   );
 }
