@@ -85,6 +85,14 @@ const {
   updateSchoolSectionSubjects
 } = require("../controllers/schoolSubjectAssignmentController");
 
+
+const {
+  createGlobalSection,
+  getGlobalSections,
+  updateGlobalSection,
+  updateGlobalSectionStatus
+} = require("../controllers/globalSectionController");
+
 const {
   protectSuperAdmin
 } = require("../middlewares/superAdminMiddleware");
@@ -174,6 +182,20 @@ router.patch(
   "/global-streams/:id/status",
   updateGlobalStreamStatus
 );
+
+
+// =====================================
+// GLOBAL SECTION MASTER APIs
+// =====================================
+
+router.post("/global-sections", createGlobalSection);
+router.get("/global-sections", getGlobalSections);
+router.put("/global-sections/:id", updateGlobalSection);
+router.patch(
+  "/global-sections/:id/status",
+  updateGlobalSectionStatus
+);
+
 
 // =====================================
 // OLD SCHOOL SUBJECT APIs
