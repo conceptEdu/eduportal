@@ -33,13 +33,17 @@ import SuperAdminLogin from "./pages/SuperAdminLogin";
 import SuperAdminDashboard from "./pages/SuperAdminDashboard";
 import AddSchool from "./pages/AddSchool";
 import ViewSchools from "./pages/ViewSchools";
+
 import ManageClasses from "./pages/ManageClasses";
 import ManageSections from "./pages/ManageSections";
 import ManageStreams from "./pages/ManageStreams";
 import ManageSubjects from "./pages/ManageSubjects";
+
 import ManageGlobalSubjects from "./pages/ManageGlobalSubjects";
 import ManageGlobalClasses from "./pages/ManageGlobalClasses";
 import ManageGlobalStreams from "./pages/ManageGlobalStreams";
+import ManageGlobalSections from "./pages/ManageGlobalSections";
+
 import ManageChapters from "./pages/ManageChapters";
 
 import CreateSchoolAdmin from "./pages/CreateSchoolAdmin";
@@ -70,7 +74,10 @@ function App() {
   const schoolName = getSchoolName(hostname);
   const isSchoolPortal = Boolean(schoolName);
 
-  // Super Admin Session
+  // =====================================
+  // SUPER ADMIN SESSION
+  // =====================================
+
   const [superAdmin, setSuperAdmin] = useState(() => {
     if (!isMainPortal) return null;
 
@@ -107,7 +114,10 @@ function App() {
     return "superadmin-login";
   });
 
-  // School Navigation State
+  // =====================================
+  // SCHOOL NAVIGATION STATE
+  // =====================================
+
   const [selectedClass, setSelectedClass] = useState(null);
   const [selectedStream, setSelectedStream] = useState(null);
   const [selectedSubject, setSelectedSubject] = useState(null);
@@ -115,6 +125,10 @@ function App() {
 
   const [history, setHistory] = useState([]);
   const [selectedStudent, setSelectedStudent] = useState(null);
+
+  // =====================================
+  // SCHOOL USER SESSION
+  // =====================================
 
   const [savedUser] = useState(() => {
     if (!isSchoolPortal) return null;
@@ -157,13 +171,19 @@ function App() {
     return "student-dashboard";
   });
 
-  // Super Admin Login
+  // =====================================
+  // SUPER ADMIN LOGIN
+  // =====================================
+
   const handleSuperAdminLogin = (user) => {
     setSuperAdmin(user);
     setMainPortalStep("superadmin-dashboard");
   };
 
-  // Super Admin Actions
+  // =====================================
+  // SUPER ADMIN ACTIONS
+  // =====================================
+
   const handleSuperAdminAction = (action) => {
     const actionSteps = {
       "add-school": "add-school",
@@ -176,15 +196,19 @@ function App() {
       "update-school-admin": "update-school-admin",
       "manage-school-admin-status": "manage-school-admin-status",
 
+      // Old School-wise Management
       "manage-classes": "manage-classes",
       "manage-sections": "manage-sections",
       "manage-streams": "manage-streams",
       "manage-subjects": "manage-subjects",
 
+      // Global Master Management
       "manage-global-classes": "manage-global-classes",
       "manage-global-streams": "manage-global-streams",
       "manage-global-subjects": "manage-global-subjects",
+      "manage-global-sections": "manage-global-sections",
 
+      // Chapter Management
       "manage-chapters": "manage-chapters"
     };
 
@@ -204,7 +228,10 @@ function App() {
     setMainPortalStep("superadmin-login");
   };
 
-  // School Navigation
+  // =====================================
+  // SCHOOL NAVIGATION
+  // =====================================
+
   const getCurrentPage = () => ({
     step,
     selectedClass,
@@ -263,7 +290,10 @@ function App() {
     else setStep("home");
   };
 
-  // School Login Handlers
+  // =====================================
+  // SCHOOL LOGIN HANDLERS
+  // =====================================
+
   const handleTeacherLogin = (user) => {
     if (user.role !== "teacher") return;
 
@@ -298,7 +328,10 @@ function App() {
     setStep("student-dashboard");
   };
 
-  // School Admin Actions
+  // =====================================
+  // SCHOOL ADMIN ACTIONS
+  // =====================================
+
   const handleAdminAction = (action) => {
     const actionSteps = {
       "create-teacher": "create-teacher",
@@ -322,24 +355,28 @@ function App() {
     alert("यह सुविधा अभी विकसित की जानी है।");
   };
 
-  // Open selected student for editing
+  // =====================================
+  // STUDENT MANAGEMENT
+  // =====================================
+
   const handleUpdateStudent = (studentRecord) => {
     setSelectedStudent(studentRecord);
     setStep("update-student");
   };
 
-  // Open Subject Assignment screen
   const handleAssignStudentSubjects = (studentRecord) => {
     setSelectedStudent(studentRecord);
     setStep("assign-student-subjects");
   };
 
-  // Return to student list after successful update
   const handleStudentUpdated = () => {
     setStep("view-students");
   };
 
-  // School Logout Handlers
+  // =====================================
+  // SCHOOL LOGOUT HANDLERS
+  // =====================================
+
   const handleAdminLogout = () => {
     sessionStorage.removeItem("eduportal_token");
     sessionStorage.removeItem("eduportal_user");
@@ -374,10 +411,14 @@ function App() {
     setStep("home");
   };
 
-  // Main Super Admin Portal
+  // =====================================
+  // MAIN SUPER ADMIN PORTAL
+  // =====================================
+
   if (isMainPortal) {
     return (
       <div className="app">
+
         {mainPortalStep === "superadmin-login" && (
           <SuperAdminLogin onLogin={handleSuperAdminLogin} />
         )}
@@ -442,6 +483,8 @@ function App() {
           />
         )}
 
+        {/* Old School-wise Management - Preserved */}
+
         {mainPortalStep === "manage-classes" && superAdmin && (
           <ManageClasses
             onBack={() => setMainPortalStep("superadmin-dashboard")}
@@ -463,12 +506,16 @@ function App() {
           />
         )}
 
+        {/* Global Class Master */}
+
         {mainPortalStep === "manage-global-classes" && superAdmin && (
           <ManageGlobalClasses
             onBack={() => setMainPortalStep("superadmin-dashboard")}
             onHome={() => setMainPortalStep("superadmin-dashboard")}
           />
         )}
+
+        {/* Global Stream Master */}
 
         {mainPortalStep === "manage-global-streams" && superAdmin && (
           <ManageGlobalStreams
@@ -477,12 +524,7 @@ function App() {
           />
         )}
 
-        {mainPortalStep === "manage-subjects" && superAdmin && (
-          <ManageSubjects
-            onBack={() => setMainPortalStep("superadmin-dashboard")}
-            onHome={() => setMainPortalStep("superadmin-dashboard")}
-          />
-        )}
+        {/* Global Subject Master */}
 
         {mainPortalStep === "manage-global-subjects" && superAdmin && (
           <ManageGlobalSubjects
@@ -491,17 +533,41 @@ function App() {
           />
         )}
 
+        {/* Global Section Master */}
+
+        {mainPortalStep === "manage-global-sections" && superAdmin && (
+          <ManageGlobalSections
+            onBack={() => setMainPortalStep("superadmin-dashboard")}
+            onHome={() => setMainPortalStep("superadmin-dashboard")}
+          />
+        )}
+
+        {/* Old Subject Management - Preserved */}
+
+        {mainPortalStep === "manage-subjects" && superAdmin && (
+          <ManageSubjects
+            onBack={() => setMainPortalStep("superadmin-dashboard")}
+            onHome={() => setMainPortalStep("superadmin-dashboard")}
+          />
+        )}
+
+        {/* Chapter Management */}
+
         {mainPortalStep === "manage-chapters" && superAdmin && (
           <ManageChapters
             onBack={() => setMainPortalStep("superadmin-dashboard")}
             onHome={() => setMainPortalStep("superadmin-dashboard")}
           />
         )}
+
       </div>
     );
   }
 
-  // Block Unknown Domains
+  // =====================================
+  // BLOCK UNKNOWN DOMAINS
+  // =====================================
+
   if (!isSchoolPortal) {
     return (
       <main className="container">
@@ -511,7 +577,10 @@ function App() {
     );
   }
 
-  // School Home
+  // =====================================
+  // SCHOOL HOME
+  // =====================================
+
   return (
     <div className="app">
 
