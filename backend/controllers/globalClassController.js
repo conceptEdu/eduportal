@@ -16,7 +16,6 @@ const validateCurriculum = (state, board) => {
 };
 
 // GET GLOBAL CLASSES
-// GET /api/super-admin/global-classes
 const getGlobalClasses = async (req, res) => {
   try {
     const {
@@ -61,14 +60,12 @@ const getGlobalClasses = async (req, res) => {
 };
 
 // CREATE GLOBAL CLASS
-// POST /api/super-admin/global-classes
 const createGlobalClass = async (req, res) => {
   try {
     const {
       state = "Jharkhand",
       board = "JAC",
       classNumber,
-      name,
       hasStreams = false
     } = req.body;
 
@@ -88,17 +85,6 @@ const createGlobalClass = async (req, res) => {
       });
     }
 
-    if (
-      typeof name !== "string" ||
-      name.trim().length < 2 ||
-      name.trim().length > 50
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Class Name 2 से 50 characters का होना चाहिए"
-      });
-    }
-
     if (typeof hasStreams !== "boolean") {
       return res.status(400).json({
         success: false,
@@ -110,7 +96,6 @@ const createGlobalClass = async (req, res) => {
       state: state.trim(),
       board: board.trim(),
       classNumber: number,
-      name: name.trim(),
       hasStreams,
       isActive: true
     });
@@ -139,11 +124,10 @@ const createGlobalClass = async (req, res) => {
 };
 
 // UPDATE GLOBAL CLASS
-// PUT /api/super-admin/global-classes/:id
 const updateGlobalClass = async (req, res) => {
   try {
     const { id } = req.params;
-    const { state, board, classNumber, name, hasStreams } = req.body;
+    const { state, board, classNumber, hasStreams } = req.body;
 
     if (!isValidId(id)) {
       return res.status(400).json({
@@ -152,18 +136,18 @@ const updateGlobalClass = async (req, res) => {
       });
     }
 
+    const current = await GlobalClass.findById(id);
+
+    if (!current) {
+      return res.status(404).json({
+        success: false,
+        message: "Global Class नहीं मिली"
+      });
+    }
+
     const updateData = {};
 
     if (state !== undefined || board !== undefined) {
-      const current = await GlobalClass.findById(id);
-
-      if (!current) {
-        return res.status(404).json({
-          success: false,
-          message: "Global Class नहीं मिली"
-        });
-      }
-
       const nextState = state === undefined ? current.state : state;
       const nextBoard = board === undefined ? current.board : board;
 
@@ -191,21 +175,6 @@ const updateGlobalClass = async (req, res) => {
       updateData.classNumber = number;
     }
 
-    if (name !== undefined) {
-      if (
-        typeof name !== "string" ||
-        name.trim().length < 2 ||
-        name.trim().length > 50
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "Class Name 2 से 50 characters का होना चाहिए"
-        });
-      }
-
-      updateData.name = name.trim();
-    }
-
     if (hasStreams !== undefined) {
       if (typeof hasStreams !== "boolean") {
         return res.status(400).json({
@@ -229,13 +198,6 @@ const updateGlobalClass = async (req, res) => {
       { $set: updateData },
       { new: true, runValidators: true }
     );
-
-    if (!updatedClass) {
-      return res.status(404).json({
-        success: false,
-        message: "Global Class नहीं मिली"
-      });
-    }
 
     return res.status(200).json({
       success: true,
@@ -261,7 +223,6 @@ const updateGlobalClass = async (req, res) => {
 };
 
 // ACTIVATE / DEACTIVATE GLOBAL CLASS
-// PATCH /api/super-admin/global-classes/:id/status
 const updateGlobalClassStatus = async (req, res) => {
   try {
     const { id } = req.params;
