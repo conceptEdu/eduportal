@@ -353,11 +353,11 @@ function ManageGlobalClasses({ onBack, onHome }) {
             >
               <option value="">Select Class</option>
 
-              {[9, 10, 11, 12].map((number) => (
-                <option key={number} value={number}>
-                  Class {number}
-                </option>
-              ))}
+              {Array.from({ length: 12 }, (_, index) => index + 1).map((number) => (
+  <option key={number} value={number}>
+    Class {number}
+  </option>
+))}
             </select>
           </div>
 
