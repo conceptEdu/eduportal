@@ -24,7 +24,6 @@ const globalSectionSchema = new mongoose.Schema(
   }
 );
 
-globalSectionSchema.index({ name: 1 }, { unique: true });
 globalSectionSchema.index({ isActive: 1 });
 
 module.exports = mongoose.model(
