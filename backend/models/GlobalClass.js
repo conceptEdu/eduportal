@@ -22,12 +22,6 @@ const globalClassSchema = new mongoose.Schema(
       max: 12
     },
 
-    name: {
-      type: String,
-      required: true,
-      trim: true
-    },
-
     hasStreams: {
       type: Boolean,
       default: false
@@ -43,7 +37,7 @@ const globalClassSchema = new mongoose.Schema(
   }
 );
 
-// एक Board में एक Class Number का केवल एक Global Record
+// One Global Class per State, Board and Class Number
 globalClassSchema.index(
   {
     state: 1,
@@ -55,7 +49,7 @@ globalClassSchema.index(
   }
 );
 
-// Active Classes खोजने के लिए
+// Active Classes search index
 globalClassSchema.index({
   state: 1,
   board: 1,
