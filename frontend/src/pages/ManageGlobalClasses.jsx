@@ -13,7 +13,6 @@ function ManageGlobalClasses({ onBack, onHome }) {
 
   const [classes, setClasses] = useState([]);
   const [classNumber, setClassNumber] = useState("");
-  const [name, setName] = useState("");
   const [hasStreams, setHasStreams] = useState(false);
 
   const [editingId, setEditingId] = useState(null);
@@ -114,7 +113,6 @@ function ManageGlobalClasses({ onBack, onHome }) {
   const resetForm = () => {
     setEditingId(null);
     setClassNumber("");
-    setName("");
     setHasStreams(false);
   };
 
@@ -143,16 +141,7 @@ function ManageGlobalClasses({ onBack, onHome }) {
 
   const handleClassNumberChange = (value) => {
     setClassNumber(value);
-
-    const number = Number(value);
-
-    if (number === 11 || number === 12) {
-      setName(`Class ${number}`);
-      setHasStreams(true);
-    } else {
-      setName(value ? `Class ${number}` : "");
-      setHasStreams(false);
-    }
+    setHasStreams(value === "11" || value === "12");
   };
 
   const handleSubmit = async (event) => {
@@ -161,8 +150,8 @@ function ManageGlobalClasses({ onBack, onHome }) {
     setError("");
     setSuccess("");
 
-    if (!classNumber || !name.trim()) {
-      setError("Class Number और Class Name अनिवार्य हैं।");
+    if (!classNumber) {
+      setError("Class Number अनिवार्य है।");
       return;
     }
 
@@ -173,7 +162,6 @@ function ManageGlobalClasses({ onBack, onHome }) {
         state,
         board,
         classNumber: Number(classNumber),
-        name: name.trim(),
         hasStreams
       };
 
@@ -210,7 +198,6 @@ function ManageGlobalClasses({ onBack, onHome }) {
   const handleEdit = (item) => {
     setEditingId(item._id);
     setClassNumber(String(item.classNumber));
-    setName(item.name);
     setHasStreams(Boolean(item.hasStreams));
 
     setError("");
@@ -226,7 +213,7 @@ function ManageGlobalClasses({ onBack, onHome }) {
     const nextStatus = !item.isActive;
 
     if (!window.confirm(
-      `${item.name} को ${nextStatus ? "Activate" : "Deactivate"} करना चाहते हैं?`
+      `Class ${item.classNumber} को ${nextStatus ? "Activate" : "Deactivate"} करना चाहते हैं?`
     )) {
       return;
     }
@@ -333,21 +320,6 @@ function ManageGlobalClasses({ onBack, onHome }) {
             </select>
           </div>
 
-          <div style={styles.field}>
-            <label style={styles.label}>Class Name *</label>
-
-            <input
-              style={styles.input}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Example: Class 9"
-              minLength={2}
-              maxLength={50}
-              required
-              disabled={submitting}
-            />
-          </div>
-
           <label style={styles.checkboxRow}>
             <input
               type="checkbox"
@@ -394,9 +366,7 @@ function ManageGlobalClasses({ onBack, onHome }) {
 
         {!loading && classes.map((item) => (
           <article key={item._id} style={styles.item}>
-            <strong>
-              {item.name} (Class {item.classNumber})
-            </strong>
+            <strong>Class {item.classNumber}</strong>
 
             <p>
               State: {item.state} | Board: {item.board}
