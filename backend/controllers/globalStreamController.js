@@ -52,7 +52,7 @@ const getGlobalStreams = async (req, res) => {
     if (status === "inactive") filter.isActive = false;
 
     const streams = await GlobalStream.find(filter)
-      .populate("globalClassId", "classNumber name state board")
+      .populate("globalClassId", "classNumber state board")
       .sort({ name: 1 })
       .lean();
 
