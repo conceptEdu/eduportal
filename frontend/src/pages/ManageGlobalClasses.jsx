@@ -4,8 +4,22 @@ import axios from "axios";
 
 const API_URL = "https://eduportal-backend-5ju8.onrender.com/api";
 
-const getErrorMessage = (error) =>
-  error.response?.data?.message || "Request सफल नहीं हुआ।";
+const getErrorMessage = (error) => {
+  if (!error.response) {
+    return error.message === "Network Error"
+      ? "Backend से संपर्क नहीं हो पाया। Internet और Backend जाँचें।"
+      : error.message || "Request सफल नहीं हुआ।";
+  }
+
+  const status = error.response.status;
+  const message =
+    error.response.data?.message ||
+    error.response.data?.error ||
+    error.response.statusText ||
+    "Unknown API Error";
+
+  return `API Error (${status}): ${message}`;
+};
 
 function ManageGlobalClasses({ onBack, onHome }) {
   const [state, setState] = useState("Jharkhand");
@@ -21,6 +35,7 @@ function ManageGlobalClasses({ onBack, onHome }) {
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [lastLoaded, setLastLoaded] = useState("");
 
   const token = sessionStorage.getItem("superadmin_token");
 
@@ -119,13 +134,36 @@ function ManageGlobalClasses({ onBack, onHome }) {
   const fetchClasses = async () => {
     setLoading(true);
     setError("");
+    setSuccess("");
+
+    if (!token) {
+      setClasses([]);
+      setError(
+        "Super Admin Token नहीं मिला। कृपया Logout करके दोबारा Login करें।"
+      );
+      setLoading(false);
+      return;
+    }
 
     try {
       const response = await api.get("/super-admin/global-classes", {
         params: { state, board }
       });
 
-      setClasses(response.data?.data || []);
+      const records = response.data?.data;
+
+      if (!Array.isArray(records)) {
+        throw new Error(
+          "API Response में data Array नहीं मिला। Backend Response जाँचें।"
+        );
+      }
+
+      setClasses(records);
+      setLastLoaded(new Date().toLocaleTimeString());
+
+      if (records.length === 0) {
+        setSuccess("API सफल है, लेकिन इस State और Board के लिए कोई Global Class नहीं मिली।");
+      }
     } catch (err) {
       setClasses([]);
       setError(getErrorMessage(err));
@@ -259,7 +297,8 @@ function ManageGlobalClasses({ onBack, onHome }) {
             color: "#991b1b"
           }}
         >
-          {error}
+          <strong>समस्या:</strong>
+          <p>{error}</p>
         </div>
       )}
 
@@ -282,7 +321,7 @@ function ManageGlobalClasses({ onBack, onHome }) {
           style={styles.input}
           value={state}
           onChange={(e) => setState(e.target.value)}
-          disabled={submitting}
+          disabled={submitting || loading}
         />
       </div>
 
@@ -292,12 +331,14 @@ function ManageGlobalClasses({ onBack, onHome }) {
           style={styles.input}
           value={board}
           onChange={(e) => setBoard(e.target.value)}
-          disabled={submitting}
+          disabled={submitting || loading}
         />
       </div>
 
       <section style={styles.item}>
-        <h3>{editingId ? "Update Global Class" : "Create Global Class"}</h3>
+        <h3>
+          {editingId ? "Update Global Class" : "Create Global Class"}
+        </h3>
 
         <form onSubmit={handleSubmit}>
           <div style={styles.field}>
@@ -358,10 +399,26 @@ function ManageGlobalClasses({ onBack, onHome }) {
       <section style={{ marginTop: "24px" }}>
         <h3>Global Classes</h3>
 
-        {loading && <p>Loading Classes...</p>}
+        <button
+          type="button"
+          style={styles.primary}
+          onClick={fetchClasses}
+          disabled={loading || submitting}
+        >
+          {loading ? "Loading..." : "↻ Refresh / Load Classes"}
+        </button>
 
-        {!loading && classes.length === 0 && (
-          <p>No Global Classes found.</p>
+        <div style={styles.message}>
+          **Total Global Classes:** {classes.length}
+          {lastLoaded && (
+            <p>Last Loaded: {lastLoaded}</p>
+          )}
+        </div>
+
+        {loading && <p>Loading Classes from Backend...</p>}
+
+        {!loading && !error && classes.length === 0 && (
+          <p>No Global Classes found for this State and Board.</p>
         )}
 
         {!loading && classes.map((item) => (
