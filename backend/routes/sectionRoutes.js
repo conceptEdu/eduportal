@@ -8,6 +8,11 @@ const {
   deactivateSection
 } = require("../controllers/sectionController");
 
+const {
+  getMyGlobalSectionSelections,
+  updateMyGlobalSectionSelections
+} = require("../controllers/schoolSectionSelectionController");
+
 const { protect } = require("../middlewares/authMiddleware");
 const { authorize } = require("../middlewares/roleMiddleware");
 
@@ -15,13 +20,28 @@ const { authorize } = require("../middlewares/roleMiddleware");
 router.use(protect);
 router.use(authorize("admin"));
 
-// Create Section
+// =====================================
+// GLOBAL SECTION SELECTION
+// =====================================
+
+// Get Global Sections for selected Class
+router.get(
+  "/global-selections",
+  getMyGlobalSectionSelections
+);
+
+// Save selected Global Sections
+router.put(
+  "/global-selections",
+  updateMyGlobalSectionSelections
+);
+
+// =====================================
+// OLD SECTION APIs - PRESERVED
+// =====================================
+
 router.post("/", createSection);
-
-// Get Sections
 router.get("/", getSections);
-
-// Deactivate Section
 router.patch("/:id/deactivate", deactivateSection);
 
 module.exports = router;
