@@ -6,50 +6,42 @@ import SubjectSelection from "./pages/SubjectSelection";
 import ChapterSelection from "./pages/ChapterSelection";
 import ChapterContentHub from "./pages/ChapterContentHub";
 import TeacherVideoManagement from "./pages/TeacherVideoManagement";
-
 import TeacherLogin from "./pages/TeacherLogin";
 import AdminLogin from "./pages/AdminLogin";
-
 import TeacherDashboard from "./pages/TeacherDashboard";
 import AdminDashboard from "./pages/AdminDashboard";
-
 import CreateTeacher from "./pages/CreateTeacher";
 import ViewTeachers from "./pages/ViewTeachers";
 import UpdateTeacher from "./pages/UpdateTeacher";
 import DeleteTeacher from "./pages/DeleteTeacher";
-
 import CreateStudentAdmission from "./pages/CreateStudentAdmission";
 import ViewStudents from "./pages/ViewStudents";
 import UpdateStudent from "./pages/UpdateStudent";
 import DeleteStudent from "./pages/DeleteStudent";
 import AssignStudentSubjects from "./pages/AssignStudentSubjects";
 import ManageSectionSubjects from "./pages/ManageSectionSubjects";
-
-import StudentRegistration from "./components/StudentRegistration";
-import StudentLogin from "./components/StudentLogin";
+import ManageGlobalSectionSelection from "./pages/ManageGlobalSectionSelection";
 import StudentDashboard from "./pages/StudentDashboard";
-
 import SuperAdminLogin from "./pages/SuperAdminLogin";
 import SuperAdminDashboard from "./pages/SuperAdminDashboard";
 import AddSchool from "./pages/AddSchool";
 import ViewSchools from "./pages/ViewSchools";
-
 import ManageClasses from "./pages/ManageClasses";
 import ManageSections from "./pages/ManageSections";
 import ManageStreams from "./pages/ManageStreams";
 import ManageSubjects from "./pages/ManageSubjects";
-
 import ManageGlobalSubjects from "./pages/ManageGlobalSubjects";
 import ManageGlobalClasses from "./pages/ManageGlobalClasses";
 import ManageGlobalStreams from "./pages/ManageGlobalStreams";
 import ManageGlobalSections from "./pages/ManageGlobalSections";
-
 import ManageChapters from "./pages/ManageChapters";
-
 import CreateSchoolAdmin from "./pages/CreateSchoolAdmin";
 import ViewSchoolAdmins from "./pages/ViewSchoolAdmins";
 import UpdateSchoolAdmin from "./pages/UpdateSchoolAdmin";
 import ManageSchoolAdminStatus from "./pages/ManageSchoolAdminStatus";
+
+import StudentRegistration from "./components/StudentRegistration";
+import StudentLogin from "./components/StudentLogin";
 
 import "./App.css";
 
@@ -345,6 +337,7 @@ function App() {
 
       "assign-student-subjects": "assign-student-subjects",
       "manage-section-subjects": "manage-section-subjects"
+      "manage-global-section-selection": "manage-global-section-selection"
     };
 
     if (actionSteps[action]) {
@@ -716,6 +709,12 @@ function App() {
         <ManageSectionSubjects
           onBack={() => setStep("admin-dashboard")}
           onHome={() => setStep("admin-dashboard")}
+        />
+      )}
+      {step === "manage-global-section-selection" && admin && (
+       <ManageGlobalSectionSelection
+         onBack={() => setStep("admin-dashboard")}
+         onHome={() => setStep("admin-dashboard")}
         />
       )}
 
