@@ -251,6 +251,13 @@ function AdminDashboard({ admin, onLogout, onAction }) {
       {menuButton("📚", "Teacher Assignments", "Assign classes and sections to teachers",
         () => openAction("teacher-assignments"))}
 
+      {menuButton(
+         "☑️",
+         "Manage Global Section Selection",
+         "Select sections class-wise from Global Section Master",
+         () => openAction("manage-global-section-selection")
+        )}
+
       {menuButton("📖", "Manage Section Subjects", "Select and update subjects for each class and section",
         () => openAction("manage-section-subjects"))}
 
