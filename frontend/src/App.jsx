@@ -336,7 +336,7 @@ function App() {
       "delete-student": "delete-students",
 
       "assign-student-subjects": "assign-student-subjects",
-      "manage-section-subjects": "manage-section-subjects"
+      "manage-section-subjects": "manage-section-subjects",
       "manage-global-section-selection": "manage-global-section-selection"
     };
 
